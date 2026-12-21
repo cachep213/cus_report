@@ -93,7 +93,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label>Tên thư mục tuần (Level 1)</label>
-              <input id="fWeekFolder" class="inp" value="Third week of December" onchange="loadCasesFromDrive(true)" />
+              <input id="fWeekFolder" class="inp" onchange="loadCasesFromDrive(true)" />
             </div>
             <div>
               <label>Kỹ sư (Engineer)</label>
@@ -547,7 +547,7 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
       renderEvidencePreview();
     }
 
-    function buildStyledWorkbookBuffer() {
+function buildStyledWorkbookBuffer() {
       const excelRows = weeklyCases.map(c => ({
         '工程师': c.engineer,
         '反馈时间\n Feedback date': c.feedbackDate,
@@ -573,29 +573,69 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
 
       const ws = XLSX.utils.json_to_sheet(excelRows);
       ws['!cols'] = [
-        { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 18 },
-        { wch: 14 }, { wch: 20 }, { wch: 15 }, { wch: 14 }, { wch: 16 },
-        { wch: 18 }, { wch: 34 }, { wch: 16 }, { wch: 28 }, { wch: 36 },
-        { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 12 }
+        { wch: 10 }, { wch: 14 }, { wch: 18 }, { wch: 18 }, { wch: 24 },
+        { wch: 16 }, { wch: 20 }, { wch: 16 }, { wch: 14 }, { wch: 16 },
+        { wch: 18 }, { wch: 34 }, { wch: 16 }, { wch: 36 }, { wch: 42 },
+        { wch: 40 }, { wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 14 }
       ];
-      ws['!rows'] = [{ hpt: 38 }, ...weeklyCases.map(() => ({ hpt: 28 }))];
+      // Chiều cao hàng 1 giống file gốc (~55pt)
+      ws['!rows'] = [{ hpt: 55 }, ...weeklyCases.map(() => ({ hpt: 28 }))];
+
+      // Màu nền hàng tiêu đề theo đúng cột của file gốc December Service List.xlsx (chỉ số cột bắt đầu từ 0)
+      const headerBgByCol = [
+        'FFFFFF', // 0: 工程师
+        'FFFF00', // 1: 反馈时间 Feedback date
+        'FFFFFF', // 2: 工单编号 Service No
+        'FFFF00', // 3: 客户 Customer
+        'FFFF00', // 4: 铭牌编号SerialNo.
+        'FFFF00', // 5: 规格 Model
+        'FFFF00', // 6: Product type
+        'FFFF00', // 7: 生产日期 Production date
+        'F8CBAD', // 8: Working Hours (cam nhạt)
+        'F8CBAD', // 9: Total Charge Hours
+        'F8CBAD', // 10: Total Discharge Hours
+        'FFFFFF', // 11: BMS HWID
+        'FFFFFF', // 12: BMS FWID
+        'FFFF00', // 13: 故障描述 Failure description
+        'FFFF00', // 14: 分析排查过程 Trouble shooting
+        'FFFF00', // 15: 解决方案 Action
+        'FFFF00', // 16: Failure reason part
+        'FFFF00', // 17: Failure type
+        'FFFF00', // 18: Solution date
+        'FFFFFF'  // 19: 状态 Status
+      ];
 
       const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:T1');
       const border = {
-        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
-        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
-        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
-        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+        top: { style: 'thin', color: { rgb: '000000' } },
+        bottom: { style: 'thin', color: { rgb: '000000' } },
+        left: { style: 'thin', color: { rgb: '000000' } },
+        right: { style: 'thin', color: { rgb: '000000' } }
       };
+
       for (let R = range.s.r; R <= range.e.r; R++) {
         for (let C = range.s.c; C <= range.e.c; C++) {
           const addr = XLSX.utils.encode_cell({ r: R, c: C });
           if (!ws[addr]) continue;
-          ws[addr].s = R === 0
-            ? { font: { bold: true, color: { rgb: 'FFFFFF' }, sz: 10 }, fill: { fgColor: { rgb: '1E3A5F' } }, alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border }
-            : { font: { color: { rgb: '0F172A' }, sz: 10 }, fill: { fgColor: { rgb: R % 2 === 0 ? 'F8FAFC' : 'FFFFFF' } }, alignment: { vertical: 'center', wrapText: true }, border };
+          if (R === 0) {
+            const bgColor = headerBgByCol[C] || 'FFFFFF';
+            ws[addr].s = {
+              font: { name: 'Microsoft YaHei', bold: true, color: { rgb: '000000' }, sz: 11 },
+              fill: { patternType: 'solid', fgColor: { rgb: bgColor } },
+              alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+              border
+            };
+          } else {
+            ws[addr].s = {
+              font: { name: 'Microsoft YaHei', color: { rgb: '000000' }, sz: 10 },
+              fill: { patternType: 'solid', fgColor: { rgb: R % 2 === 0 ? 'F8FAFC' : 'FFFFFF' } },
+              alignment: { vertical: 'center', wrapText: true },
+              border
+            };
+          }
         }
       }
+
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, '售后记录');
       return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
@@ -623,23 +663,68 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
       }
     }
 
-    async function exportWeeklyZip() {
+async function exportWeeklyZip() {
+      if (!sessionPinValue) return lockApp();
       if (!weeklyCases.length) return alert('Chưa có case nào.');
+
+      const apiUrl = getApiUrl();
       const zip = new JSZip();
       const week = (document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report').replace(/[\\/:*?"<>|]/g, '_');
       const root = zip.folder(week);
       root.file(`Service_List_${week}.xlsx`, buildStyledWorkbookBuffer());
-      for (const c of weeklyCases) {
-        const folder = root.folder(c.customer.replace(/[\\/:*?"<>|]/g, '_')).folder((c.model ? `${c.serialNo} ${c.model}` : c.serialNo).replace(/[\\/:*?"<>|]/g, '_'));
-        folder.file(`Report_${c.serialNo}.txt`, JSON.stringify(c, null, 2));
-      }
-      const blob = await zip.generateAsync({ type: 'blob' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `${week}.zip`;
-      a.click();
-    }
 
+      const btn = event && event.target ? event.target : null;
+      const oldText = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.textContent = 'Đang tải hình ảnh từ Drive...'; }
+
+      try {
+        for (const c of weeklyCases) {
+          const custDir = c.customer.replace(/[\\/:*?"<>|]/g, '_');
+          const caseDir = (c.model ? `${c.serialNo} ${c.model}` : c.serialNo).replace(/[\\/:*?"<>|]/g, '_');
+          const folder = root.folder(custDir).folder(caseDir);
+
+          // Đã bỏ file Report_*.txt, chỉ tải các file ảnh / đính kèm từ Drive
+          const files = c.filesMeta || [];
+          for (const f of files) {
+            if (!f.driveId) continue;
+            try {
+              const res = await fetch(apiUrl, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                  action: 'get_file_base64',
+                  pin: sessionPinValue,
+                  driveId: f.driveId
+                })
+              });
+              const data = await parseAppsScriptResponse(res);
+              folder.file(data.name || f.name, data.base64, { base64: true });
+            } catch (e) {
+              console.warn('Không tải được file:', f.name, e.message);
+            }
+          }
+        }
+
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${week}.zip`;
+        a.click();
+      } catch (err) {
+        alert('Lỗi xuất ZIP: ' + err.message);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = oldText; }
+      }
+    }
+    function getCurrentWeekFolderName() {
+  const now = new Date();
+  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+  const ordinals = ["First","Second","Third","Fourth","Fifth"];
+  const weekIdx = Math.min(Math.floor((now.getDate() - 1) / 7), 4);
+  return `${ordinals[weekIdx]} week of ${months[now.getMonth()]}`;
+}
+document.getElementById('fWeekFolder').value = getCurrentWeekFolderName();
     renderQueue();
     if (sessionPinValue) {
       loadCasesFromDrive(true, true).then(ok => {
