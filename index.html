@@ -526,20 +526,25 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
       if (e.target.id === 'caseModal') e.target.classList.add('hidden');
     }
 
-    function renderQueue() {
-      document.getElementById('queueCount').textContent = weeklyCases.length;
-      const box = document.getElementById('queueList');
-      if (!weeklyCases.length) {
-        box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border border-dashed rounded-lg">Chưa có case nào trong tuần này.</div>`;
-        return;
-      }
-      box.innerHTML = weeklyCases.map((c, idx) => `
-        <div onclick="openCaseModal(${idx})" class="cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50/60">
-          <div class="text-xs font-bold text-slate-900 truncate">${c.customer} / <span class="mono text-sky-700">${c.serialNo}</span></div>
-          <div class="text-[11px] text-slate-600">Ảnh/file: <b>${(c.filesMeta || []).length}</b> | Trạng thái: ${c.status || '--'}</div>
-        </div>
-      `).join('');
-    }
+function renderQueue() {
+  document.getElementById('queueCount').textContent = weeklyCases.length;
+  const box = document.getElementById('queueList');
+  if (!weeklyCases.length) {
+    box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border border-dashed rounded-lg">Chưa có case nào trong tuần này.</div>`;
+    if (typeof updateExcelStatusUI === 'function') updateExcelStatusUI();
+    return;
+  }
+  box.innerHTML = weeklyCases.map((c, idx) => `
+    <div onclick="openCaseModal(${idx})" class="cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50/60">
+      <div class="flex items-center justify-between gap-2 mb-0.5">
+        <div class="text-xs font-bold text-slate-900 truncate">${c.customer} / <span class="mono text-sky-700">${c.serialNo}</span></div>
+        <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0">${c.serviceNo || 'Chưa có mã'}</span>
+      </div>
+      <div class="text-[11px] text-slate-600">Ảnh/file: <b>${(c.filesMeta || []).length}</b> | Trạng thái: ${c.status || '--'}</div>
+    </div>
+  `).join('');
+  if (typeof updateExcelStatusUI === 'function') updateExcelStatusUI();
+}
 
     function resetForm(keepMeta = false) {
       if (!keepMeta) document.getElementById('fCustomer').value = '';
