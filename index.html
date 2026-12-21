@@ -641,7 +641,20 @@ function buildStyledWorkbookBuffer() {
       return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     }
 
+function arrayBufferToBase64(buffer) {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 async function uploadExcelToDrive() {
+  if (!sessionPinValue) return lockApp();
+  if (!weeklyCases.length) return alert('Chưa có case nào trong tuần để cập nhật.');
+
   const btn = document.getElementById('btnUploadExcel');
   const oldText = btn ? btn.innerHTML : '';
 
@@ -653,11 +666,35 @@ async function uploadExcelToDrive() {
   }
 
   try {
-    // --- GIỮ NGUYÊN TOÀN BỘ CODE CŨ CỦA BẠN Ở ĐÂY ---
-    
+    const apiUrl = getApiUrl();
+    const weekFolder = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
+    const safeWeek = weekFolder.replace(/[\\/:*?"<>|]/g, '_');
+    const fileName = `Service_List_${safeWeek}.xlsx`;
+
+    // Tạo file Excel có kẻ ô và tô màu
+    const buffer = buildStyledWorkbookBuffer();
+    const base64 = arrayBufferToBase64(buffer);
+
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'upload_excel',
+        pin: sessionPinValue,
+        weekFolder,
+        fileName,
+        base64
+      })
+    });
+
+    await parseAppsScriptResponse(res);
+    document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã cập nhật ${fileName}</span>`;
+    alert(`Đã cập nhật file Excel "${fileName}" lên Google Drive thành công!`);
   } catch (err) {
     console.error(err);
-    alert('Lỗi khi cập nhật: ' + err.message);
+    document.getElementById('syncStatus').innerHTML = `<span class="text-rose-600">Lỗi cập nhật Excel</span>`;
+    alert('Lỗi khi cập nhật Excel lên Drive: ' + err.message);
   } finally {
     // 2. Xong việc (hoặc lỗi) thì trả lại nút như cũ
     if (btn) {
@@ -667,7 +704,6 @@ async function uploadExcelToDrive() {
     }
   }
 }
-
 async function exportWeeklyZip() {
       if (!sessionPinValue) return lockApp();
       if (!weeklyCases.length) return alert('Chưa có case nào.');
