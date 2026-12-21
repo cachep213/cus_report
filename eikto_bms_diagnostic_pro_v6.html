@@ -1,0 +1,1598 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EIKTO BMS Diagnostic &amp; Analytics Pro Suite v6</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .tab-btn.active { border-bottom: 3px solid #0284c7; color: #0284c7; font-weight: 700; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff; font-size: 11px; }
+      .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+      .tab-content { display: block !important; margin-bottom: 20px; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-sky-500 flex items-center justify-center font-extrabold text-white shadow-inner">
+          EKT
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">EIKTO BMS Diagnostic &amp; Analytics Pro v6</h1>
+          <p class="text-xs text-slate-400">Chuẩn đối chiếu Service Manual EKT-AS-002 | Định vị chính xác Dòng Excel &amp; Giờ Lỗi</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 sm:gap-3">
+        <label for="fileInput" class="cursor-pointer bg-sky-600 hover:bg-sky-500 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-2 shadow">
+          <span>&#128194; Tải file Excel BMS</span>
+        </label>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+        <button id="btnSendToReport" onclick="sendToServiceReport()" class="hidden bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shadow">
+          <span>&#128221; Chuyển sang Báo Cáo Bảo Hành</span>
+        </button>
+        <button id="btnPrint" onclick="window.print()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 shadow">
+          <span>&#128424; In PDF</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- Initial Dropzone -->
+    <div id="dropZone" class="border-2 border-dashed border-slate-300 bg-white rounded-2xl p-10 sm:p-14 text-center hover:border-sky-500 transition cursor-pointer shadow-sm">
+      <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center text-3xl font-bold">
+        &#128202;
+      </div>
+      <h2 class="text-xl font-bold text-slate-800 mb-2">Kéo thả hoặc chọn file Excel BMS EIKTO (Mọi định dạng)</h2>
+      <p class="text-sm text-slate-500 max-w-2xl mx-auto mb-6 leading-relaxed">
+        Tự động xử lý ký tự ẩn BOM (<span class="mono text-xs bg-slate-100 px-1 rounded">\uFEFFTime</span>), nhận diện cả <b>file đa sheet iBMS PC Utility</b> (<span class="mono text-xs bg-slate-100 px-1 rounded">0x9A</span>, <span class="mono text-xs bg-slate-100 px-1 rounded">0x87</span>, <span class="mono text-xs bg-slate-100 px-1 rounded">0x93</span>) lẫn <b>file Cloud T-Box</b> (<span class="mono text-xs bg-slate-100 px-1 rounded">sheet1</span> + <span class="mono text-xs bg-slate-100 px-1 rounded">HWID</span>), truy vết chính xác tới từng <b>Dòng Excel (#Row)</b>.
+      </p>
+      <button onclick="document.getElementById('fileInput').click()" class="bg-sky-600 hover:bg-sky-700 text-white px-6 py-2.5 rounded-lg font-semibold text-sm shadow">
+        Chọn File Excel Từ Máy Tính
+      </button>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loadingBox" class="hidden text-center py-20">
+      <div class="inline-block animate-spin rounded-full h-12 w-12 border-4 border-sky-500 border-t-transparent mb-4"></div>
+      <p class="text-slate-700 font-semibold">Đang làm sạch header, đối chiếu đặc tuyến LiFePO4 &amp; truy vết dòng Excel...</p>
+    </div>
+
+    <!-- Main Diagnostic Report -->
+    <div id="reportContainer" class="hidden space-y-6">
+
+      <!-- Device & Summary Header Card -->
+      <div class="card p-5 sm:p-6 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span id="formatTypeBadge" class="px-2.5 py-0.5 text-xs font-bold bg-sky-100 text-sky-800 rounded-full">BÁO CÁO CHẨN ĐOÁN BMS</span>
+            <span id="fileNameBadge" class="mono text-xs text-slate-500"></span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900" id="deviceTitle">Thông tin hệ thống BMS</h2>
+          <p class="text-xs sm:text-sm text-slate-600 mt-1" id="timeRangeText">Thời gian dữ liệu: --</p>
+          <p class="text-xs text-slate-500 mt-0.5" id="metaSubText">Cấu hình: --</p>
+          <div id="bmsExtraInfoBar" class="mt-3 flex flex-wrap gap-2 text-xs"></div>
+        </div>
+        <div id="overallHealthBadge" class="px-5 py-3 rounded-xl border text-left lg:text-right shrink-0"></div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="card px-4 flex space-x-5 overflow-x-auto no-print">
+        <button class="tab-btn active py-3.5 text-xs sm:text-sm whitespace-nowrap" onclick="switchTab('tab-overview', this)">1. Kết Quả 5 Hạng Mục Kiểm Tra</button>
+        <button class="tab-btn py-3.5 text-xs sm:text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap" onclick="switchTab('tab-alarms', this)">2. Nhật Ký Lỗi &amp; Nơi Xem Báo Cáo (<span id="alarmCountTab">0</span>)</button>
+        <button class="tab-btn py-3.5 text-xs sm:text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap" onclick="switchTab('tab-discharge', this)">3. Nhật Ký Các Đợt Xả &amp; Lệch SOC (<span id="dchgCountTab">0</span>)</button>
+        <button class="tab-btn py-3.5 text-xs sm:text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap" onclick="switchTab('tab-cells', this)">4. Chi Tiết Từng Cell &amp; Nhiệt Độ</button>
+        <button class="tab-btn py-3.5 text-xs sm:text-sm text-slate-600 hover:text-slate-900 whitespace-nowrap" onclick="switchTab('tab-advanced', this)">5. Chẩn Đoán Nâng Cao &amp; Manual</button>
+      </div>
+
+      <!-- TAB 1: 5 CORE CHECKS + DIAGNOSTIC ACTION PLAN -->
+      <div id="tab-overview" class="tab-content space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="coreChecksGrid"></div>
+
+        <!-- Detailed Engineering Diagnosis -->
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-3 flex items-center gap-2">
+            <span>&#128295; Kết Luận Chẩn Đoán &amp; Hướng Dẫn Xử Lý Kỹ Thuật (Theo Service Manual EKT-AS-002)</span>
+          </h3>
+          <div id="diagnosticConclusionList" class="space-y-3 text-xs sm:text-sm"></div>
+        </div>
+
+        <!-- Primary Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="card p-5">
+            <h4 class="text-sm font-bold text-slate-800 mb-3">Biến Thiên Điện Áp Tổng (V) &amp; Dòng Điện Sạc/Xả (A)</h4>
+            <div class="h-64"><canvas id="chartPackCurrent"></canvas></div>
+          </div>
+          <div class="card p-5">
+            <h4 class="text-sm font-bold text-slate-800 mb-3">Đối Chiếu SOC Hiển Thị (%) vs Điện Áp Cell Thấp Nhất (mV)</h4>
+            <div class="h-64"><canvas id="chartSocVolt"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ALARM TIMELINE & WHERE TO VIEW ALL ERROR REPORTS -->
+      <div id="tab-alarms" class="tab-content hidden space-y-6">
+        <!-- Guide: Where to view all error reports -->
+        <div class="bg-amber-50 border border-amber-300 rounded-xl p-5">
+          <h3 class="text-sm font-bold text-amber-950 mb-2">
+            &#128205; Hướng Dẫn Nơi Xem Toàn Bộ Báo Cáo Lỗi &amp; Lịch Sử Hệ Thống (Mục 2.6, 3.1, 3.2 Service Manual)
+          </h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-amber-950 mt-2">
+            <div class="bg-white p-3.5 rounded-lg border border-amber-200">
+              <p class="font-bold text-amber-900 mb-1">1. Trên Màn Hình Gắn Trên Bình Pin</p>
+              <p>• <b>Màn hình cảm ứng màu (Color Touch Display):</b> Lỗi hiện trực tiếp trên thanh tiêu đề (vd: <span class="mono">DchgUV</span>, <span class="mono">Insulation</span>) hoặc vào menu <b>Others &rarr; Diagnostic Inf</b> để xem danh sách lỗi.<br>• <b>Màn hình tròn đen trắng (Round Display):</b> Chỉ hiển thị mã rút gọn <span class="mono">01AL ~ 12AL</span> lúc đang lỗi (không lưu lịch sử, phải cắm máy tính hoặc lên Cloud để đọc).</p>
+            </div>
+            <div class="bg-white p-3.5 rounded-lg border border-amber-200">
+              <p class="font-bold text-amber-900 mb-1">2. Phần Mềm Máy Tính (iBMS PC Utility)</p>
+              <p>• Kết nối cáp <b>USB-CAN</b> (tốc độ Baud <b>250K</b>).<br>• Bấm biểu tượng <b>History Data (đồng hồ ngược)</b> ở thanh công cụ bên trái &rarr; chọn mốc thời gian &rarr; bấm <b>Export record</b> xuất ra Excel.<br>• Mở sheet <span class="mono">Alarm state 0x87</span> và <span class="mono">System state 0x93</span> đối chiếu đúng số <b>Dòng Excel</b> trong bảng dưới.</p>
+            </div>
+            <div class="bg-white p-3.5 rounded-lg border border-amber-200">
+              <p class="font-bold text-amber-900 mb-1">3. Nền Tảng Đám Mây (EKT Cloud Website)</p>
+              <p>• Đăng nhập hệ thống Cloud của EIKTO bằng mã <b>HWID</b> (in trên tem hoặc trong sheet <span class="mono">Device list 0x82</span> / <span class="mono">HWID</span>).<br>• Vào mục <b>Alarms</b> (biểu tượng chuông) để tra cứu toàn bộ lịch sử cảnh báo theo <i>Fault Type, Level, Start Time, Duration</i>.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alarm Events Table -->
+        <div class="card p-5 sm:p-6">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Bảng Tổng Hợp Các Đợt Lỗi &amp; Cảnh Báo Theo Giờ + Dòng Excel</h3>
+              <p class="text-xs text-slate-500">Mỗi đợt lỗi hiển thị rõ <b>Dòng Excel bắt đầu &rarr; kết thúc</b> để bạn mở thẳng file Excel kiểm tra ngay lập tức.</p>
+            </div>
+            <select id="alarmFilter" onchange="renderAlarmTable()" class="text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white font-medium no-print">
+              <option value="ALL">Tất cả loại lỗi</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-3 px-3 font-bold">Mã Lỗi / Cảnh Báo</th>
+                  <th class="py-3 px-3 font-bold">Mức Độ</th>
+                  <th class="py-3 px-3 font-bold">Dòng Excel</th>
+                  <th class="py-3 px-3 font-bold">Giờ Bắt Đầu &rarr; Kết Thúc</th>
+                  <th class="py-3 px-3 font-bold">Số Mẫu</th>
+                  <th class="py-3 px-3 font-bold">Thông Số Ghi Nhận Lúc Lỗi</th>
+                  <th class="py-3 px-3 font-bold">Nguyên Nhân &amp; Quy Trình Xử Lý (Manual)</th>
+                </tr>
+              </thead>
+              <tbody id="alarmTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: DISCHARGING SESSIONS & SOC MISMATCHES -->
+      <div id="tab-discharge" class="tab-content hidden space-y-6">
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Bảng Truy Vết Các Đợt Đang Xả Tải (Discharging Sessions) &amp; Vị Trí Dòng Excel</h3>
+          <p class="text-xs text-slate-500 mb-4">Tự động lọc toàn bộ các khoảng thời gian bình đang xả dòng (Current &lt; -2A), kèm số dòng Excel, dòng xả đỉnh, điện áp đáy và sụt áp cell.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">Đợt Xả</th>
+                  <th class="py-2.5 px-3 font-bold">Vị Trí Dòng Excel</th>
+                  <th class="py-2.5 px-3 font-bold">Thời Gian Bắt Đầu &rarr; Kết Thúc</th>
+                  <th class="py-2.5 px-3 font-bold">Dòng Xả Đỉnh (A)</th>
+                  <th class="py-2.5 px-3 font-bold">Áp Tổng Thấp Nhất (V)</th>
+                  <th class="py-2.5 px-3 font-bold">Cell Thấp Nhất (mV)</th>
+                  <th class="py-2.5 px-3 font-bold">SOC Đầu &rarr; Cuối</th>
+                  <th class="py-2.5 px-3 font-bold">Nhận Xét</th>
+                </tr>
+              </thead>
+              <tbody id="dischargeTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Chi Tiết Các Thời Điểm SOC Báo Sai / Lệch So Với Điện Áp Thực</h3>
+          <p class="text-xs text-slate-500 mb-4">Đối chiếu chuẩn LiFePO4: Khi SOC hiển thị vẫn còn &ge;20% nhưng điện áp tổng tụt về vùng cạn (~48.0V–49.0V với hệ 16S) hoặc cell tụt dưới 2.85V.</p>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">Dòng Excel</th>
+                  <th class="py-2.5 px-3 font-bold">Thời Gian</th>
+                  <th class="py-2.5 px-3 font-bold">SOC Hiển Thị (%)</th>
+                  <th class="py-2.5 px-3 font-bold">Điện Áp Tổng (V)</th>
+                  <th class="py-2.5 px-3 font-bold">Dòng Điện (A)</th>
+                  <th class="py-2.5 px-3 font-bold">Cell Thấp Nhất (mV)</th>
+                  <th class="py-2.5 px-3 font-bold">Phân Tích Sai Lệch</th>
+                </tr>
+              </thead>
+              <tbody id="socMismatchTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: CELL VOLTAGES & TEMPERATURES -->
+      <div id="tab-cells" class="tab-content hidden space-y-6">
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Biểu Đồ So Sánh Điện Áp Thấp Nhất / Trung Bình / Cao Nhất Từng Cell (mV)</h3>
+          <p class="text-xs text-slate-500 mb-4">Cột màu đỏ thể hiện điện áp đáy (Min) của từng cell. Nếu 1 cell tụt sâu hẳn xuống ~2650–2750 mV trong khi các cell khác ~3150 mV, cell đó đang bị yếu hoặc mất cân bằng nghiêm trọng.</p>
+          <div class="h-72"><canvas id="chartCellBar"></canvas></div>
+        </div>
+
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Bảng Thống Kê Chi Tiết Từng Cell Pin &amp; Trạng Thái Cân Bằng</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">Vị Trí Cell (Cột Excel)</th>
+                  <th class="py-2.5 px-3 font-bold">Thấp Nhất (mV) &amp; Dòng</th>
+                  <th class="py-2.5 px-3 font-bold">Trung Bình (mV)</th>
+                  <th class="py-2.5 px-3 font-bold">Cao Nhất (mV)</th>
+                  <th class="py-2.5 px-3 font-bold">Biên Độ &Delta;V (mV)</th>
+                  <th class="py-2.5 px-3 font-bold">Số Lần Thấp Nhất Pack</th>
+                  <th class="py-2.5 px-3 font-bold">Cân Bằng</th>
+                  <th class="py-2.5 px-3 font-bold">Đánh Giá Kỹ Thuật</th>
+                </tr>
+              </thead>
+              <tbody id="cellStatsTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Biểu Đồ Nhiệt Độ Các Cảm Biến NTC (&deg;C)</h3>
+          <div class="h-64"><canvas id="chartTemp"></canvas></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: ADVANCED DIAGNOSTICS & SERVICE MANUAL LOOKUP -->
+      <div id="tab-advanced" class="tab-content hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6" id="advancedCardsGrid"></div>
+
+        <!-- Shunt 0A Drift Log Table -->
+        <div class="card p-5 sm:p-6" id="shuntDriftSection">
+          <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-3">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Danh Sách Ngày Giờ &amp; Dòng Excel Ghi Nhận Dòng Rò Nhỏ / Trôi Điểm 0 Shunt (|I| &le; 1.5A)</h3>
+              <p class="text-xs text-slate-500">Gom nhóm theo từng đợt liên tục và liệt kê chi tiết dòng Excel, thời gian, dòng điện (A), điện áp tổng (V) và SOC (%) để làm báo cáo hiệu chuẩn Shunt 0A (Mục 3.1.4 Manual).</p>
+            </div>
+            <button onclick="exportShuntDriftCsv()" id="btnExportShuntCsv" class="bg-sky-600 hover:bg-sky-700 text-white px-3.5 py-2 rounded-lg text-xs font-semibold shadow shrink-0 no-print">
+              &#128229; Xuất CSV Toàn Bộ Mẫu Dòng Rò
+            </button>
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 bg-slate-100 z-10">
+                <tr class="text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">Đợt</th>
+                  <th class="py-2.5 px-3 font-bold">Vị Trí Dòng Excel</th>
+                  <th class="py-2.5 px-3 font-bold">Ngày Giờ Bắt Đầu &rarr; Kết Thúc</th>
+                  <th class="py-2.5 px-3 font-bold">Số Mẫu</th>
+                  <th class="py-2.5 px-3 font-bold">Dòng Rò TB (A)</th>
+                  <th class="py-2.5 px-3 font-bold">Dải Dòng Min &rarr; Max (A)</th>
+                  <th class="py-2.5 px-3 font-bold">Điện Áp Tổng (V)</th>
+                  <th class="py-2.5 px-3 font-bold">SOC (%)</th>
+                </tr>
+              </thead>
+              <tbody id="shuntDriftTableBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card p-5 sm:p-6">
+          <h3 class="text-base font-bold text-slate-900 mb-2">Tra Cứu Nhanh Mã Lỗi &amp; Hướng Dẫn Sửa Chữa (EIKTO Service Manual EKT-AS-002)</h3>
+          <input type="text" id="manualSearchInput" onkeyup="filterManualTable()" placeholder="Nhập mã lỗi để tìm (vd: DchgUV, 02AL, Insulation, 12AL, RlyFault, Shunt, ChgOV, Tdiff...)" class="w-full mb-4 px-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-sky-500 no-print" />
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th class="py-2.5 px-3 font-bold">Mã BMS (HEX)</th>
+                  <th class="py-2.5 px-3 font-bold">Mã Màn Tròn</th>
+                  <th class="py-2.5 px-3 font-bold">Tên Lỗi</th>
+                  <th class="py-2.5 px-3 font-bold">Nguyên Nhân Gốc Rễ</th>
+                  <th class="py-2.5 px-3 font-bold">Quy Trình Xử Lý Chuẩn</th>
+                </tr>
+              </thead>
+              <tbody id="manualLookupBody" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // Service Manual Knowledge Base (EKT-AS-002 Ver A/2.0)
+    const MANUAL_KB = {
+      'ChgOV': { hex: '0x00', round: '01AL', name: 'Quá áp cell khi sạc', cause: 'Sạc đầy không có giao tiếp CAN, hoặc cài đặt điện áp thả sạc (Full-charge release voltage) quá cao (> 3.3V * n), khiến bộ sạc kích hoạt sạc lại sau 10 phút khi đã đạt 100%.', fix: 'Chỉnh thông số Full-charge release total voltage < 3.3V * n (ví dụ < 52.8V với hệ 16S 51.2V) và cập nhật firmware mới.' },
+      'DchgOV': { hex: '0x01', round: '01AL', name: 'Quá áp cell khi xả / hồi tiếp', cause: 'Dòng hồi tiếp (regenerative) kéo dài sau khi sạc đầy, hoặc cắm nhầm sạc mù (blind charger) vào cổng xả.', fix: 'Kiểm tra lịch sử dòng hồi tiếp; sử dụng đúng bộ sạc chuẩn kết nối vào cổng sạc chuyên dụng.' },
+      'ChgUV': { hex: '0x02', round: '02AL', name: 'Thấp áp cell khi sạc', cause: 'Pin bị xả quá cạn trước khi cắm sạc.', fix: 'Tiến hành sạc phục hồi cho pin bằng bộ sạc chuẩn.' },
+      'DchgUV': { hex: '0x03', round: '02AL', name: 'Thấp áp cell khi xả (Cell Undervoltage)', cause: '1) Pin cạn (SOC thấp). 2) Lệch áp cell nghiêm trọng (1 cell tụt dưới 2.7V trong khi các cell khác > 3.1V) do mất cân bằng hoặc hỏng cell. 3) Lỗi đo dòng Shunt (+0.8A khi nghỉ) khiến SOC báo ảo (SOC cao 20-30% nhưng áp tổng chỉ ~48V).', fix: 'Nếu lệch cell (Mục 4.4.2): Sạc đầy 100%, dùng nguồn DC ngoài (<=3.75V, <=3A) kẹp vào dây cân bằng (B+ / B-) để sạc bù cell yếu lên 3.6V. Nếu cell tụt nhanh khi xả & tăng vọt khi sạc: thay module cell. Nếu SOC ảo (Mục 4.4.1): vệ sinh giắc Shunt/cổng H và hiệu chuẩn Shunt 0A.' },
+      'ChgPackOV': { hex: '0x04', round: '03AL', name: 'Quá áp tổng hệ thống khi sạc', cause: 'Sạc đầy khi không có truyền thông CAN hoặc sai ngưỡng cài đặt tổng áp.', fix: 'Kiểm tra cài đặt ngưỡng sạc tổng áp trong firmware BMS và cập nhật bản mới.' },
+      'DchgPackOV': { hex: '0x05', round: '03AL', name: 'Quá áp tổng hệ thống khi xả', cause: 'Dòng hồi tiếp từ xe nâng kéo dài hoặc cắm nhầm sạc vào cổng xả.', fix: 'Kiểm tra phanh tái sinh của xe nâng và cắm đúng cổng sạc.' },
+      'ChgPackUV': { hex: '0x06', round: '04AL', name: 'Thấp áp tổng hệ thống khi sạc', cause: 'Pin bị xả kiệt dưới ngưỡng bảo vệ.', fix: 'Sạc lại pin và theo dõi điện áp các cell.' },
+      'DchgPackUV': { hex: '0x07', round: '04AL', name: 'Thấp áp tổng hệ thống khi xả', cause: 'SOC thấp, hoặc pin lão hóa suy giảm dung lượng (số giờ hoạt động lớn), hoặc sai lệch Shunt 0A khiến SOC báo cao giả tạo.', fix: 'Sạc pin; nếu SOC báo cao mà áp tổng thấp, hiệu chuẩn lại Shunt 0A. Nếu pin đã quá bảo hành/suy giảm dung lượng, cập nhật firmware giảm dung lượng định mức.' },
+      'ChgVdiff': { hex: '0x0A', round: '05AL', name: 'Chênh lệch điện áp cell quá lớn khi sạc', cause: 'Mất cân bằng giữa các cell hoặc nội trở 1 cell tăng cao bất thường.', fix: 'Mở nắp kiểm tra điện áp thực tế tại chân giắc BMS, tiến hành cân bằng cell bằng nguồn DC ngoài hoặc thay thế module nếu cell lỗi.' },
+      'DchgVdiff': { hex: '0x0B', round: '05AL', name: 'Chênh lệch điện áp cell quá lớn khi xả', cause: 'Một cell yếu tụt áp nhanh hơn các cell còn lại khi chịu tải.', fix: 'Tải dữ liệu cả chu kỳ sạc-xả; cân bằng bổ sung cho cell yếu hoặc thay module cell bị lỗi.' },
+      'ChgOT': { hex: '0x0C', round: '08AL', name: 'Quá nhiệt khi sạc', cause: 'Nhiệt độ cell vượt ngưỡng an toàn trong quá trình sạc.', fix: 'Dừng sạc, để pin nghỉ ngơi làm mát, kiểm tra điều kiện thông gió môi trường.' },
+      'DchgOT': { hex: '0x0D', round: '08AL', name: 'Quá nhiệt khi xả', cause: 'Xe nâng hoạt động cường độ cao liên tục trong môi trường nóng.', fix: 'Ngừng vận hành để hạ nhiệt, đối chiếu nhiệt độ môi trường và cường độ tải.' },
+      'HighTempWarning': { hex: '0x0C/0x0D', round: '08AL', name: 'Cảnh báo nhiệt độ vận hành cao (>45°C)', cause: 'Nhiệt độ lõi cell duy trì trên 45°C do dòng xả đỉnh cao hoặc sạc dòng lớn liên tục.', fix: 'Kiểm tra điều kiện tản nhiệt kho bãi, tránh cắm sạc ngay lập tức khi pin vừa xả tải nặng ở nhiệt độ cao.' },
+      'ChgUT': { hex: '0x0E', round: '09AL', name: 'Nhiệt độ quá thấp khi sạc', cause: 'Nhiệt độ môi trường dưới ngưỡng cho phép sạc của pin Lithium.', fix: 'Kiểm tra mạch sấy (Heating function / Relay sấy / Cầu chì sấy) hoặc đưa pin vào nơi ấm hơn.' },
+      'DchgUT': { hex: '0x0F', round: '09AL', name: 'Nhiệt độ quá thấp khi xả', cause: 'Môi trường kho lạnh vượt giới hạn xả.', fix: 'Kiểm tra hệ thống gia nhiệt và điều kiện vận hành.' },
+      'ChgTdiff': { hex: '0x10', round: '10AL', name: 'Chênh lệch nhiệt độ quá lớn khi sạc', cause: '1) Nếu 1 cảm biến thấp hẳn: đứt dây hoặc lỏng giắc NTC. 2) Nếu 1 cảm biến cao hẳn: chập dây NTC (vào nước) hoặc điểm tiếp xúc/cell phát nhiệt bất thường.', fix: 'Kiểm tra giắc cảm biến nhiệt NTC, vệ sinh chống ẩm; nếu hỏng cảm biến có thể tạm thời cập nhật firmware để ẩn (mask) cảm biến lỗi.' },
+      'DchgTdiff': { hex: '0x11', round: '10AL', name: 'Chênh lệch nhiệt độ quá lớn khi xả', cause: 'Đứt/lỏng dây NTC hoặc chập dây/quá nhiệt cục bộ.', fix: 'Dừng pin kiểm tra ngay vị trí cảm biến báo cao; vệ sinh giắc NTC hoặc cập nhật firmware vô hiệu hóa cảm biến lỗi.' },
+      'AcChgOC': { hex: '0x13', round: '07AL', name: 'Quá dòng khi sạc', cause: 'Sạc mù chọn dòng quá lớn, hoặc cài đặt ngưỡng bảo vệ quá dòng sạc trong firmware BMS bị thấp (thường gặp khi sạc >= 250A).', fix: 'Kiểm tra cấu hình bộ sạc; điều chỉnh ngưỡng AcChgOC trong firmware BMS nếu phần cứng đáp ứng.' },
+      'FeedbackOC': { hex: '0x14', round: '07AL', name: 'Quá dòng hồi tiếp', cause: 'Dòng hồi tiếp > 10A kéo dài 5 phút khi xả, thường do cắm nhầm sạc mù vào cổng xả.', fix: 'Ngắt sạc khỏi cổng xả, cắm đúng cổng sạc quy định.' },
+      'DchgContOC': { hex: '0x15', round: '06AL', name: 'Quá dòng xả liên tục', cause: 'Dòng tải của xe nâng vượt ngưỡng chịu đựng liên tục của BMS/cáp/contactor.', fix: 'Kiểm tra sự tương thích công suất giữa xe nâng và pin; kiểm tra kích thước cáp, đồng thanh cái, relay.' },
+      'DchgTransOC': { hex: '0x16', round: '06AL', name: 'Quá dòng xả tức thời', cause: 'Dòng khởi động/nâng tải đột ngột vượt ngưỡng bảo vệ tức thời của BMS.', fix: 'Kiểm tra tải trọng xe nâng và thông số cài đặt DchgTransOC.' },
+      'HighDischargePeak': { hex: '0x16', round: '06AL', name: 'Cảnh báo dòng xả đỉnh rất cao (>400A)', cause: 'Xe nâng tải nặng đột ngột rút dòng tức thời trên 400A.', fix: 'Đối chiếu model Shunt lắp trên bình (300A hay 500A) và kiểm tra độ chặt ốc thanh cái đồng / contactor (Mục 4.8 Manual).' },
+      'LowSoc': { hex: '0x18', round: '11AL', name: 'Mức pin (SOC) quá thấp', cause: 'Dung lượng pin đã cạn đến ngưỡng cảnh báo.', fix: 'Ngừng vận hành xe nâng và đưa đi sạc ngay.' },
+      'Insulation': { hex: '0x19', round: '12AL', name: 'Lỗi cách điện / Rò điện (Insulation Fault)', cause: '1) Rò điện từ phía xe nâng (chập dây đèn/điều khiển ra vỏ xe). 2) Rò điện bên trong thùng pin: lỏng ốc đầu nối PBC gây nóng chảy, dây cáp cọ xát nắp thùng, mạt hàn đâm thủng vỏ cáp, hoặc ốc cố định module làm rách lớp cách điện cell (hay gặp ở module vỏ nhôm).', fix: 'BƯỚC 1: Rút giắc xả khỏi xe nâng và khởi động lại pin. Nếu hết lỗi -> lỗi chạm mass phía xe nâng (kiểm tra dây đèn xe & cập nhật firmware chỉ tự kiểm tra pin). BƯỚC 2: Nếu vẫn lỗi -> mở thùng pin kiểm tra đầu nối PBC, vỏ cáp cao áp, mạt hàn và cách điện module.' },
+      'VoltOpenWire': { hex: '0x80', round: '--', name: 'Đứt dây đo điện áp cell (Volt Openwire)', cause: 'Đứt/tuột dây cáp lấy mẫu điện áp cell, lỏng giắc cắm trên BMS hoặc lỗi mạch lấy mẫu BMS (lưu ý lô pin B705 + module vỏ nhựa SX 01-06/2024 có lỗi hàng loạt CCS).', fix: 'Nếu chỉ 1 cell mất áp: mở thùng kiểm tra mối hàn/giắc dây cell đó. Nếu mất nhiều cell hoặc kèm lỗi nhiệt độ: cắm lại giắc BMS hoặc thay BMS.' },
+      'TempOpenWire': { hex: '0x81', round: '--', name: 'Đứt dây cảm biến nhiệt độ (Temp Openwire)', cause: 'Đứt dây cảm biến NTC hoặc lỏng giắc kết nối về BMS.', fix: 'Kiểm tra giắc cắm cảm biến nhiệt; nếu đứt ngầm 1 kênh có thể cập nhật firmware để vô hiệu hóa kênh cảm biến đó.' },
+      'RlyFault': { hex: '0x90', round: '--', name: 'Lỗi Relay / Contactor (Dính hoặc Hở mạch)', cause: 'Trạng thái 3 (Welding closed - dính tiếp điểm: không cấp 12V nhưng mạch vẫn thông) hoặc Trạng thái 4 (Open - hở mạch: đã cấp 12V cuộn hút nhưng không đóng).', fix: 'Tắt pin, đo điện áp sau tiếp điểm relay: nếu vẫn có áp nguồn -> relay bị dính, phải thay mới. Nếu không đóng khi có 12V cuộn hút -> thay relay.' },
+      'CurAbnormal': { hex: '--', round: '--', name: 'Lỗi dòng điện bất thường (CurrentAb)', cause: 'Lỏng/đứt dây tín hiệu từ Shunt về cổng H của BMS, hoặc dòng tải vượt dải đo Shunt khi xe nâng full tải.', fix: 'Vệ sinh và siết chặt giắc dây Shunt & cổng H trên BMS, sau đó thực hiện hiệu chuẩn Shunt 0A (Shunt Zero Calibration).' }
+    };
+
+    function populateManualTable() {
+      const tbody = document.getElementById('manualLookupBody');
+      tbody.innerHTML = Object.entries(MANUAL_KB).map(([code, info]) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-bold mono text-sky-700">${code} <span class="text-slate-400 font-normal">(${info.hex})</span></td>
+          <td class="py-2.5 px-3 font-semibold mono text-slate-700">${info.round}</td>
+          <td class="py-2.5 px-3 font-semibold text-slate-900">${info.name}</td>
+          <td class="py-2.5 px-3 text-slate-600">${info.cause}</td>
+          <td class="py-2.5 px-3 text-slate-700">${info.fix}</td>
+        </tr>
+      `).join('');
+    }
+    populateManualTable();
+
+    function filterManualTable() {
+      const q = document.getElementById('manualSearchInput').value.toLowerCase();
+      document.querySelectorAll('#manualLookupBody tr').forEach(r => {
+        r.style.display = r.innerText.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    function switchTab(tabId, btn) {
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.classList.add('text-slate-600');
+      });
+      btn.classList.add('active');
+      btn.classList.remove('text-slate-600');
+    }
+
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-sky-500', 'bg-sky-50/40'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-sky-500', 'bg-sky-50/40'); });
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-sky-500', 'bg-sky-50/40');
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleFile(e.target.files[0]);
+    });
+
+    let globalAlarmEvents = [];
+    let globalExportSummary = null;
+
+    function formatSecondsToHours(sec) {
+      if (isNaN(sec) || sec <= 0) return '--';
+      const hrs = Math.floor(sec / 3600);
+      const mins = Math.floor((sec % 3600) / 60);
+      return `${hrs.toLocaleString()} giờ ${mins} phút (${(sec/3600).toFixed(1)}h)`;
+    }
+
+    function sendToServiceReport() {
+      if (!globalExportSummary) {
+        alert('Chưa có dữ liệu phân tích BMS.');
+        return;
+      }
+      localStorage.setItem('eikto_bms_latest_summary', JSON.stringify(globalExportSummary));
+      window.open('eikto_service_report_online.html', '_blank');
+    }
+    let globalShuntDriftSamples = [];
+    let globalShuntDriftSessions = [];
+    let charts = {};
+
+    function exportShuntDriftCsv() {
+      if (!globalShuntDriftSamples.length) {
+        alert('Không có mẫu dòng rò nhỏ bất thường nào trong file này.');
+        return;
+      }
+      const header = ['STT', 'Dong_Excel', 'Ngay_Gio', 'Dong_Dien_A', 'Dien_Ap_Tong_V', 'SOC_PhanTram'];
+      const lines = [header.join(',')];
+      globalShuntDriftSamples.forEach((s, idx) => {
+        lines.push([idx + 1, s.excelRow, `"${s.time}"`, s.cur, s.packV, isNaN(s.soc) ? '' : s.soc].join(','));
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Danh_Sach_Dong_Ro_Shunt_0A_Drift.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function handleFile(file) {
+      document.getElementById('dropZone').classList.add('hidden');
+      document.getElementById('reportContainer').classList.add('hidden');
+      document.getElementById('loadingBox').classList.remove('hidden');
+      document.getElementById('fileNameBadge').textContent = file.name;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        setTimeout(() => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            analyzeWorkbook(workbook, file.name);
+          } catch (err) {
+            alert('Lỗi đọc file Excel: ' + err.message);
+            document.getElementById('loadingBox').classList.add('hidden');
+            document.getElementById('dropZone').classList.remove('hidden');
+          }
+        }, 80);
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // Strip UTF-8 BOM (\uFEFF) and extra whitespace from ALL column headers so '\uFEFFTime' -> 'Time'
+    function cleanKey(k) {
+      return String(k).replace(/^\uFEFF/, '').trim();
+    }
+
+    function getSheetData(workbook, keywords) {
+      const sheetName = workbook.SheetNames.find(name =>
+        keywords.some(kw => name.toLowerCase().includes(kw.toLowerCase()))
+      );
+      if (!sheetName) return [];
+      const raw = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: null });
+      return raw.map((row, idx) => {
+        const cleaned = { _excelRow: idx + 2 }; // Row 1 is header, data starts at Row 2
+        for (const [k, v] of Object.entries(row)) {
+          cleaned[cleanKey(k)] = v;
+        }
+        return cleaned;
+      });
+    }
+
+    function parseNum(val) {
+      if (val === null || val === undefined || val === '') return NaN;
+      if (typeof val === 'number') return val;
+      const cleaned = String(val).replace(/[^\d.-]/g, '');
+      return parseFloat(cleaned);
+    }
+
+    // LiFePO4 SOC vs Voltage validation:
+    // For 16S (51.2V): 48.0V = 3000mV/cell (~0-5% SOC), 48.5V = 3031mV/cell (~8% SOC), 49.0V = 3062mV/cell (~10% SOC).
+    // If Shown SOC >= 20% while avgCellV <= 3065mV (49.04V for 16S) OR minCellV < 2850mV, flag as SOC mismatch!
+    function checkSocVoltageMismatch(soc, packV, cur, minCellV, numCells) {
+      if (isNaN(soc) || isNaN(packV)) return null;
+      const avgCellV = (packV / numCells) * 1000;
+      const isRestOrLightLoad = isNaN(cur) || Math.abs(cur) <= 15;
+
+      if (soc >= 20 && avgCellV <= 3065 && isRestOrLightLoad) {
+        return `SOC báo ${soc}% nhưng áp tổng chỉ ${packV}V (TB ${Math.round(avgCellV)}mV/cell - vùng pin cạn <10% SOC)`;
+      }
+      if (soc >= 20 && minCellV > 0 && minCellV < 2850) {
+        return `SOC báo ${soc}% nhưng đã có cell tụt đáy ${minCellV}mV (cắt thấp áp sớm do lệch cell / sai SOC)`;
+      }
+      if (soc >= 80 && avgCellV < 3180 && isRestOrLightLoad) {
+        return `SOC báo cao ${soc}% nhưng áp tổng chỉ ${packV}V (TB ${Math.round(avgCellV)}mV/cell)`;
+      }
+      return null;
+    }
+
+    function analyzeWorkbook(workbook, fileName) {
+      const isCloudFormat = workbook.SheetNames.some(s => s.toLowerCase() === 'sheet1') &&
+                            !workbook.SheetNames.some(s => s.toLowerCase().includes('0x9a'));
+
+      if (isCloudFormat) {
+        analyzeCloudSheet1Format(workbook, fileName);
+      } else {
+        analyzeMultiSheetFormat(workbook, fileName);
+      }
+    }
+
+    // =========================================================================
+    // FORMAT B: CLOUD / T-BOX SINGLE-SHEET FORMAT ('sheet1' + 'HWID')
+    // =========================================================================
+    function analyzeCloudSheet1Format(workbook, fileName) {
+      const rows = getSheetData(workbook, ['sheet1']);
+      const hwidRows = getSheetData(workbook, ['HWID']);
+      if (!rows.length) throw new Error('Không có dữ liệu trong sheet1.');
+
+      document.getElementById('formatTypeBadge').textContent = 'CHUẨN CLOUD T-BOX EXPORT (SHEET1)';
+
+      const keys = Object.keys(rows[0]).filter(k => k !== '_excelRow');
+      const cellKeys = keys.filter(k => k.toLowerCase().includes('cell volt.#'));
+      const tempKeys = keys.filter(k => k.toLowerCase().includes('cell temp.#'));
+      const numCells = cellKeys.length || 16;
+
+      const hwid = hwidRows[0]?.['HWID'] || fileName.split('_')[0] || '--';
+      const tboxSw = rows[0]['T-Box 软件版本/Sw Version'] || '--';
+      const tboxHw = rows[0]['T-Box 硬件版本/Hw Version'] || '--';
+      const imei = rows[0]['IMEI'] || '--';
+      const iccid = rows[0]['ICCID'] || '--';
+      const sohVal = rows[rows.length - 1]['SOH'] ?? '--';
+      const dchgCapStart = rows[0]['累计放电容（能）量/Total Dchg Cap.( Ngy.)'] || '--';
+      const dchgCapEnd = rows[rows.length - 1]['累计放电容（能）量/Total Dchg Cap.( Ngy.)'] || '--';
+      const chgCapStart = rows[0]['累计充电容（能）量/Total Chg Cap.(Ngy.)'] || '--';
+      const chgCapEnd = rows[rows.length - 1]['累计充电容（能）量/Total Chg Cap.(Ngy.)'] || '--';
+
+      document.getElementById('deviceTitle').textContent = `EIKTO Cloud T-Box (${tboxHw} / SW ${tboxSw}) | HWID: ${hwid}`;
+      const startTime = rows[0]['系统时间/Device Time'] || '--';
+      const endTime = rows[rows.length - 1]['系统时间/Device Time'] || '--';
+      document.getElementById('timeRangeText').textContent = `Khoảng thời gian ghi nhận: ${startTime} → ${endTime}`;
+      document.getElementById('metaSubText').textContent = `Cấu hình: ${numCells}S (${(numCells * 3.2).toFixed(1)}V) | Tổng bản ghi: ${rows.length} (Dòng 2 → ${rows.length + 1}) | SOH: ${sohVal}%`;
+
+      const cellStats = Array.from({ length: numCells }, (_, i) => ({
+        index: i,
+        colName: cellKeys[i] || `Cell #${i + 1}`,
+        label: `Cell #${i + 1}`,
+        min: Infinity,
+        minRow: '--',
+        minTime: '--',
+        max: -Infinity,
+        sum: 0,
+        count: 0,
+        minCount: 0,
+        balCount: 0
+      }));
+
+      let maxDiffV = 0, maxDiffRow = null;
+      let maxDischargeA = 0, maxDischargeTime = '--', maxDischargeRow = '--';
+      let maxChargeA = 0, maxChargeTime = '--', maxChargeRow = '--';
+      let zeroCurrentSum = 0, zeroCurrentCount = 0;
+      globalShuntDriftSamples = [];
+      globalShuntDriftSessions = [];
+      let curDriftSess = null;
+
+      let minTemp = Infinity, maxTemp = -Infinity, maxDiffTemp = 0, maxDiffTempTime = '--', maxDiffTempRow = '--';
+      const tempChartLabels = [];
+      const tempSeries = tempKeys.map(() => []);
+
+      let maxShownSoc = -Infinity, minShownSoc = Infinity;
+      let socVoltMismatches = [];
+      let insulMin = Infinity, insulFaultCount = 0;
+      let relayFaults = [];
+      let chargerFaults = [];
+      let limitFaults = [];
+
+      const dischargeSessions = [];
+      let curDchg = null;
+
+      const step = Math.max(1, Math.floor(rows.length / 350));
+      const chartLabels = [], chartPackV = [], chartCurrA = [], chartMinCellV = [], chartSoc = [];
+
+      const activeEvents = {};
+      globalAlarmEvents = [];
+
+      function trackEvent(code, level, timeStr, excelRow, snapshot, isActive) {
+        if (isActive) {
+          if (!activeEvents[code]) {
+            activeEvents[code] = { code, level, startRow: excelRow, endRow: excelRow, startTime: timeStr, endTime: timeStr, count: 1, snapshot };
+          } else {
+            activeEvents[code].endRow = excelRow;
+            activeEvents[code].endTime = timeStr;
+            activeEvents[code].count++;
+          }
+        } else if (activeEvents[code]) {
+          globalAlarmEvents.push(activeEvents[code]);
+          delete activeEvents[code];
+        }
+      }
+
+      rows.forEach((r, idx) => {
+        const exRow = r._excelRow;
+        const timeStr = r['系统时间/Device Time'];
+        const pv = parseNum(r['总电压/Pack Volt.(V)']);
+        const cur = parseNum(r['总电流/Current(A)']);
+        const soc = parseNum(r['SOC']);
+        const insul = parseNum(r['系统绝缘阻值/System Insul. Resis.(KΩ)']);
+
+        if (!isNaN(cur)) {
+          if (cur < 0 && Math.abs(cur) > maxDischargeA) { maxDischargeA = Math.abs(cur); maxDischargeTime = timeStr; maxDischargeRow = exRow; }
+          if (cur > 0 && cur > maxChargeA) { maxChargeA = cur; maxChargeTime = timeStr; maxChargeRow = exRow; }
+          if (Math.abs(cur) > 0 && Math.abs(cur) <= 1.5) {
+            zeroCurrentSum += cur;
+            zeroCurrentCount++;
+            globalShuntDriftSamples.push({ excelRow: exRow, time: timeStr, cur, packV: pv, soc });
+            if (!curDriftSess) {
+              curDriftSess = { startRow: exRow, endRow: exRow, startTime: timeStr, endTime: timeStr, count: 1, sumA: cur, minA: cur, maxA: cur, packV: pv, soc };
+            } else {
+              curDriftSess.endRow = exRow;
+              curDriftSess.endTime = timeStr;
+              curDriftSess.count++;
+              curDriftSess.sumA += cur;
+              if (cur < curDriftSess.minA) curDriftSess.minA = cur;
+              if (cur > curDriftSess.maxA) curDriftSess.maxA = cur;
+            }
+          } else if (curDriftSess) {
+            globalShuntDriftSessions.push(curDriftSess);
+            curDriftSess = null;
+          }
+        }
+
+        if (!isNaN(soc)) {
+          if (soc > maxShownSoc) maxShownSoc = soc;
+          if (soc < minShownSoc) minShownSoc = soc;
+        }
+        if (!isNaN(insul) && insul < insulMin) insulMin = insul;
+        if (insul === 0) insulFaultCount++;
+
+        let rowMin = Infinity, rowMax = -Infinity, rowMinIdx = -1;
+        cellKeys.forEach((ck, cIdx) => {
+          const cv = parseNum(r[ck]);
+          if (!isNaN(cv) && cv > 0) {
+            const st = cellStats[cIdx];
+            if (cv < st.min) { st.min = cv; st.minRow = exRow; st.minTime = timeStr; }
+            if (cv > st.max) st.max = cv;
+            st.sum += cv;
+            st.count++;
+            if (cv < rowMin) { rowMin = cv; rowMinIdx = cIdx; }
+            if (cv > rowMax) { rowMax = cv; }
+          }
+        });
+
+        // Discharging session tracking (Current < -2A)
+        if (!isNaN(cur) && cur < -2.0) {
+          if (!curDchg) {
+            curDchg = {
+              startRow: exRow, endRow: exRow, startTime: timeStr, endTime: timeStr,
+              maxA: Math.abs(cur), minPackV: pv, minCellV: rowMin, minCellIdx: rowMinIdx + 1,
+              startSoc: soc, endSoc: soc, samples: 1
+            };
+          } else {
+            curDchg.endRow = exRow;
+            curDchg.endTime = timeStr;
+            curDchg.samples++;
+            if (Math.abs(cur) > curDchg.maxA) curDchg.maxA = Math.abs(cur);
+            if (!isNaN(pv) && pv < curDchg.minPackV) curDchg.minPackV = pv;
+            if (rowMin < curDchg.minCellV) { curDchg.minCellV = rowMin; curDchg.minCellIdx = rowMinIdx + 1; }
+            if (!isNaN(soc)) curDchg.endSoc = soc;
+          }
+        } else if (curDchg) {
+          dischargeSessions.push(curDchg);
+          curDchg = null;
+        }
+
+        const balRaw = String(r['均衡状态/Balancing State'] || '');
+        if (balRaw && balRaw !== '0,0' && balRaw !== '0') {
+          const parts = balRaw.split(',').map(x => parseInt(x, 10) || 0);
+          const mask = (parts[0] || 0) | ((parts[1] || 0) << 8);
+          for (let b = 0; b < numCells; b++) {
+            if ((mask >> b) & 1) cellStats[b].balCount++;
+          }
+        }
+
+        if (rowMinIdx >= 0) cellStats[rowMinIdx].minCount++;
+        const diff = rowMax - rowMin;
+        if (diff > maxDiffV && rowMin > 0) {
+          maxDiffV = diff;
+          maxDiffRow = { excelRow: exRow, time: timeStr, minV: rowMin, maxV: rowMax, minCell: rowMinIdx + 1, minIdx: rowMinIdx, diff };
+        }
+
+        let rTMin = Infinity, rTMax = -Infinity;
+        tempKeys.forEach((tk, tIdx) => {
+          const tv = parseNum(r[tk]);
+          if (!isNaN(tv) && tv > -50 && tv < 150) {
+            if (tv < minTemp) minTemp = tv;
+            if (tv > maxTemp) maxTemp = tv;
+            if (tv < rTMin) rTMin = tv;
+            if (tv > rTMax) rTMax = tv;
+            if (idx % step === 0) tempSeries[tIdx].push(tv);
+          } else if (idx % step === 0) {
+            tempSeries[tIdx].push(null);
+          }
+        });
+        if (rTMax - rTMin > maxDiffTemp && rTMin !== Infinity) {
+          maxDiffTemp = rTMax - rTMin;
+          maxDiffTempTime = timeStr;
+          maxDiffTempRow = exRow;
+        }
+
+        const rlyRaw = String(r['继电器状态/Relay Status'] || '');
+        if (rlyRaw) {
+          rlyRaw.split(',').forEach((rv, rIdx) => {
+            if (rv.trim() === '3' || rv.trim() === '4') {
+              relayFaults.push({ excelRow: exRow, time: timeStr, relay: `Relay ${rIdx}`, status: rv.trim() === '3' ? 'Welding closed (3)' : 'Open fault (4)' });
+            }
+          });
+        }
+
+        const limRaw = String(r['极限故障标志位/Limit Fault'] || '');
+        if (limRaw && limRaw !== '0,0,0' && limRaw !== '0') limitFaults.push({ excelRow: exRow, time: timeStr, val: limRaw });
+
+        const chgFlt = String(r['充电机故障状态/Charger Fault Status'] || '');
+        if (chgFlt && chgFlt !== '0x00,0x00,0x00,0x00' && chgFlt !== 'null') chargerFaults.push({ excelRow: exRow, time: timeStr, val: chgFlt });
+
+        const mismatchReason = checkSocVoltageMismatch(soc, pv, cur, rowMin, numCells);
+        if (mismatchReason) {
+          socVoltMismatches.push({ excelRow: exRow, time: timeStr, soc, packV: pv, cur, minCellV: rowMin, reason: mismatchReason });
+        }
+
+        const snap = `Pack: ${pv}V | I: ${cur}A | Min Cell #${rowMinIdx + 1}: ${rowMin}mV | Max T: ${rTMax}°C`;
+        trackEvent('HighTempWarning', 'Cảnh báo nhiệt (>45°C)', timeStr, exRow, snap, rTMax > 45);
+        trackEvent('HighDischargePeak', 'Tải đỉnh cao (>400A)', timeStr, exRow, snap, cur < -400);
+        trackEvent('DchgUV', 'Thấp áp Cell (<2850mV)', timeStr, exRow, snap, rowMin < 2850 && rowMin > 0);
+        trackEvent('DchgVdiff', 'Lệch áp Cell (>150mV)', timeStr, exRow, snap, diff > 150 && rowMin > 0);
+        trackEvent('Insulation', 'Lỗi cách điện (0 kΩ)', timeStr, exRow, snap, insul === 0);
+
+        if (idx % step === 0) {
+          const shortT = String(timeStr || '').split(' ')[1] || timeStr;
+          chartLabels.push(shortT);
+          tempChartLabels.push(shortT);
+          chartPackV.push(pv);
+          chartCurrA.push(cur);
+          chartMinCellV.push(rowMin === Infinity ? null : rowMin);
+          chartSoc.push(isNaN(soc) ? null : soc);
+        }
+      });
+
+      if (curDchg) dischargeSessions.push(curDchg);
+      if (curDriftSess) globalShuntDriftSessions.push(curDriftSess);
+      Object.values(activeEvents).forEach(ev => globalAlarmEvents.push(ev));
+
+      const worstCell = [...cellStats].sort((a, b) => a.min - b.min)[0];
+      const reached100 = maxShownSoc >= 99.5;
+
+      renderSummaryCards({
+        maxDiffV, maxDiffRow, worstCell,
+        minTemp, maxTemp, maxDiffTemp, maxDiffTempTime, maxDiffTempRow,
+        reached100, maxShownSoc, minShownSoc,
+        maxDischargeA, maxDischargeTime, maxDischargeRow, maxChargeA, maxChargeTime, maxChargeRow,
+        socVoltMismatches, globalAlarmEvents, dischargeSessions
+      });
+
+      renderDiagnosticConclusions({
+        maxDiffV, maxDiffRow, worstCell, maxDiffTemp, maxTemp, reached100, maxShownSoc,
+        maxDischargeA, maxDischargeRow, maxDischargeTime, socVoltMismatches, globalAlarmEvents, insulFaultCount, zeroCurrentCount
+      });
+
+      renderAlarmSection(globalAlarmEvents);
+      renderDischargeAndSocSection(dischargeSessions, socVoltMismatches);
+      renderCellAndTempSection(cellStats, tempChartLabels, tempKeys, tempSeries);
+      renderAdvancedSection({
+        insulMin, insulFaultCount, relayFaults,
+        zeroCurrentCount, zeroCurrentAvg: zeroCurrentCount ? (zeroCurrentSum / zeroCurrentCount).toFixed(2) : 0,
+        extraCloudInfo: `IMEI: <b>${imei}</b> | ICCID: <b>${iccid}</b> | Năng lượng xả: <b>${dchgCapStart} &rarr; ${dchgCapEnd}</b> | Năng lượng sạc: <b>${chgCapStart} &rarr; ${chgCapEnd}</b> | Lỗi bộ sạc: <b>${chargerFaults.length}</b> | Limit Fault: <b>${limitFaults.length}</b>.`
+      });
+      renderMainCharts(chartLabels, chartPackV, chartCurrA, chartSoc, chartMinCellV);
+
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('reportContainer').classList.remove('hidden');
+      document.getElementById('bmsExtraInfoBar').innerHTML = `
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800"><b>HWID:</b> <span class="mono">${hwid}</span></span>
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800"><b>T-Box SW:</b> <span class="mono">${tboxSw}</span></span>
+        <span class="px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-sky-900"><b>Năng lượng sạc:</b> ${chgCapEnd}</span>
+        <span class="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-900"><b>Năng lượng xả:</b> ${dchgCapEnd}</span>
+      `;
+      globalExportSummary = {
+        fileName, hwid, fwid: tboxSw, burnId: '--', releaseName: tboxHw,
+        totalChgHours: 0, totalDchgHours: 0, totalWorkHours: 0,
+        sohVal, maxDiffV,
+        worstCell: worstCell ? `Cell #${worstCell.index + 1} (${worstCell.min}mV)` : '--',
+        alarmCodes: [...new Set(globalAlarmEvents.map(e => e.code))].join(', ') || 'Không có lỗi',
+        socMismatchCount: socVoltMismatches.length,
+        shuntDriftCount: zeroCurrentCount,
+        timeRange: `${startTime} -> ${endTime}`
+      };
+      try { localStorage.setItem('eikto_bms_latest_summary', JSON.stringify(globalExportSummary)); } catch(e) {}
+      document.getElementById('btnPrint').classList.remove('hidden');
+      document.getElementById('btnSendToReport').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // FORMAT A: MULTI-SHEET iBMS PC UTILITY FORMAT ('Voltages 0x9A', etc.)
+    // =========================================================================
+    function analyzeMultiSheetFormat(workbook, fileName) {
+      const voltRows = getSheetData(workbook, ['Voltages', '0x9A']);
+      const tempRows = getSheetData(workbook, ['Temperatures', '0x09']);
+      const alarmRows = getSheetData(workbook, ['Alarm state', '0x87']);
+      const sysRows = getSheetData(workbook, ['System state', '0x93']);
+      const devRows = getSheetData(workbook, ['Device info', '0x92']);
+      const devListRows = getSheetData(workbook, ['Device list', '0x82']);
+      const chgRows = getSheetData(workbook, ['Charging', '0x99']);
+      const balRows = getSheetData(workbook, ['Balancing', '0x86']);
+      const dtuRows = getSheetData(workbook, ['DTU', '0x9D', '0xBB']);
+      const tempDisRows = getSheetData(workbook, ['Temperature disabled', '0xBE']);
+      const timeRows = getSheetData(workbook, ['(Dis)charged time', '0x95']);
+      const energyRows = getSheetData(workbook, ['(Dis)charged energy', '0x89']);
+
+      if (!voltRows.length && !sysRows.length) {
+        throw new Error('Không tìm thấy sheet Voltages 0x9A, System state 0x93 hoặc sheet1 trong file.');
+      }
+
+      document.getElementById('formatTypeBadge').textContent = 'CHUẨN iBMS PC UTILITY (ĐA SHEET)';
+
+      let cellKeys = [];
+      if (voltRows.length) {
+        cellKeys = Object.keys(voltRows[0]).filter(k => k.toLowerCase().includes('cell volt.'));
+      }
+      const numCells = cellKeys.length || 16;
+
+      const fwName = devRows[0]?.['releaseName'] || devRows[0]?.['FWID'] || 'EIKTO Lithium BMS';
+      const fwid = devRows[0]?.['FWID'] || '--';
+      const burnId = devRows[0]?.['BurnID'] || '--';
+      const scid = devRows[0]?.['SCID'] || '--';
+      const fwVer = devListRows[0]?.['Hardware Device 1 FWVerion'] || '--';
+      const hwid = devListRows[0]?.['Hardware Device 1 HWID'] || fileName.split('_')[0] || '--';
+      const cycles = devRows[devRows.length - 1]?.['Charging cycles'] ?? '--';
+      const sohVal = sysRows[sysRows.length - 1]?.['SOH（%）'] ?? sysRows[sysRows.length - 1]?.['SOH(%)'] ?? '--';
+
+      // Extract Total Charging & Discharging Time (seconds in 0x95)
+      let totalChgSec = 0, totalDchgSec = 0;
+      if (timeRows.length) {
+        const lastT = timeRows[timeRows.length - 1];
+        totalChgSec = parseNum(lastT['ACC. charge time'] ?? lastT['Acc. charge time'] ?? 0) || 0;
+        totalDchgSec = parseNum(lastT['ACC. discharge time'] ?? lastT['Acc. discharge time'] ?? 0) || 0;
+      }
+      const totalChgHours = totalChgSec > 0 ? +(totalChgSec / 3600).toFixed(1) : 0;
+      const totalDchgHours = totalDchgSec > 0 ? +(totalDchgSec / 3600).toFixed(1) : 0;
+      const totalWorkHours = +(totalChgHours + totalDchgHours).toFixed(1);
+
+      let accChgEnergy = '--', accDchgEnergy = '--';
+      if (energyRows.length) {
+        const lastE = energyRows[energyRows.length - 1];
+        accChgEnergy = lastE['Acc. charged energy/capacity'] ?? '--';
+        accDchgEnergy = lastE['Acc. discharged energy/capacity'] ?? '--';
+      }
+
+      document.getElementById('deviceTitle').textContent = `${fwName} | HWID: ${hwid}`;
+      document.getElementById('bmsExtraInfoBar').innerHTML = `
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800"><b>FWID:</b> <span class="mono">${fwid}</span></span>
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800"><b>BurnID:</b> <span class="mono">${burnId}</span></span>
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-800"><b>FW Ver:</b> <span class="mono">${fwVer}</span></span>
+        <span class="px-2.5 py-1 rounded-md bg-sky-50 border border-sky-200 text-sky-900"><b>&#9889; Tổng giờ sạc:</b> ${formatSecondsToHours(totalChgSec)}</span>
+        <span class="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-900"><b>&#128267; Tổng giờ xả:</b> ${formatSecondsToHours(totalDchgSec)}</span>
+        <span class="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900"><b>&#9201; Tổng giờ hoạt động:</b> ${totalWorkHours > 0 ? totalWorkHours.toLocaleString() + 'h' : '--'}</span>
+      `;
+
+      const startTime = voltRows[0]?.['Time'] || sysRows[0]?.['Time'] || '--';
+      const endTime = voltRows[voltRows.length - 1]?.['Time'] || sysRows[sysRows.length - 1]?.['Time'] || '--';
+      document.getElementById('timeRangeText').textContent = `Khoảng thời gian ghi nhận: ${startTime} → ${endTime}`;
+      document.getElementById('metaSubText').textContent = `Cấu hình: ${numCells}S (${(numCells * 3.2).toFixed(1)}V danh định) | Tổng bản ghi: ${voltRows.length} (Dòng 2 → ${voltRows.length + 1}) | Chu kỳ sạc: ${cycles} | SOH: ${sohVal}%`;
+
+      // Map System state by Time for cross-referencing SOC and Pack Voltage
+      const sysByTime = new Map();
+      sysRows.forEach(sr => {
+        if (sr['Time']) sysByTime.set(String(sr['Time']).trim(), sr);
+      });
+
+      const cellStats = Array.from({ length: numCells }, (_, i) => ({
+        index: i,
+        colName: cellKeys[i] || `N+${i}`,
+        label: `Cell #${i + 1} (${cellKeys[i] || 'N+' + i})`,
+        min: Infinity,
+        minRow: '--',
+        minTime: '--',
+        max: -Infinity,
+        sum: 0,
+        count: 0,
+        minCount: 0,
+        balCount: 0
+      }));
+
+      let maxDiffV = 0, maxDiffRow = null;
+      let maxDischargeA = 0, maxDischargeTime = '--', maxDischargeRow = '--';
+      let maxChargeA = 0, maxChargeTime = '--', maxChargeRow = '--';
+      let zeroCurrentSum = 0, zeroCurrentCount = 0;
+      globalShuntDriftSamples = [];
+      globalShuntDriftSessions = [];
+      let curDriftSess = null;
+
+      const dischargeSessions = [];
+      let curDchg = null;
+
+      const step = Math.max(1, Math.floor(voltRows.length / 350));
+      const chartLabels = [], chartPackV = [], chartCurrA = [], chartMinCellV = [];
+
+      voltRows.forEach((r, idx) => {
+        const exRow = r._excelRow;
+        const timeStr = r['Time'];
+        const pv = parseNum(r['Pack volt.(V)']);
+        const cur = parseNum(r['Current(A)']);
+        const srMatch = sysByTime.get(String(timeStr || '').trim());
+        const soc = srMatch ? parseNum(srMatch['Shown SOC（%）'] ?? srMatch['Shown SOC(%)']) : NaN;
+
+        if (!isNaN(cur)) {
+          if (cur < 0 && Math.abs(cur) > maxDischargeA) { maxDischargeA = Math.abs(cur); maxDischargeTime = timeStr; maxDischargeRow = exRow; }
+          if (cur > 0 && cur > maxChargeA) { maxChargeA = cur; maxChargeTime = timeStr; maxChargeRow = exRow; }
+          if (Math.abs(cur) > 0 && Math.abs(cur) <= 1.5) {
+            zeroCurrentSum += cur;
+            zeroCurrentCount++;
+            globalShuntDriftSamples.push({ excelRow: exRow, time: timeStr, cur, packV: pv, soc });
+            if (!curDriftSess) {
+              curDriftSess = { startRow: exRow, endRow: exRow, startTime: timeStr, endTime: timeStr, count: 1, sumA: cur, minA: cur, maxA: cur, packV: pv, soc };
+            } else {
+              curDriftSess.endRow = exRow;
+              curDriftSess.endTime = timeStr;
+              curDriftSess.count++;
+              curDriftSess.sumA += cur;
+              if (cur < curDriftSess.minA) curDriftSess.minA = cur;
+              if (cur > curDriftSess.maxA) curDriftSess.maxA = cur;
+            }
+          } else if (curDriftSess) {
+            globalShuntDriftSessions.push(curDriftSess);
+            curDriftSess = null;
+          }
+        }
+
+        let rowMin = Infinity, rowMax = -Infinity, rowMinIdx = -1;
+        cellKeys.forEach((ck, cIdx) => {
+          const cv = parseNum(r[ck]);
+          if (!isNaN(cv) && cv > 0) {
+            const st = cellStats[cIdx];
+            if (cv < st.min) { st.min = cv; st.minRow = exRow; st.minTime = timeStr; }
+            if (cv > st.max) st.max = cv;
+            st.sum += cv;
+            st.count++;
+            if (cv < rowMin) { rowMin = cv; rowMinIdx = cIdx; }
+            if (cv > rowMax) { rowMax = cv; }
+          }
+        });
+
+        // Track Discharging Sessions (Current < -2A)
+        if (!isNaN(cur) && cur < -2.0) {
+          if (!curDchg) {
+            curDchg = {
+              startRow: exRow, endRow: exRow, startTime: timeStr, endTime: timeStr,
+              maxA: Math.abs(cur), minPackV: pv, minCellV: rowMin, minCellIdx: rowMinIdx + 1,
+              startSoc: soc, endSoc: soc, samples: 1
+            };
+          } else {
+            curDchg.endRow = exRow;
+            curDchg.endTime = timeStr;
+            curDchg.samples++;
+            if (Math.abs(cur) > curDchg.maxA) curDchg.maxA = Math.abs(cur);
+            if (!isNaN(pv) && pv < curDchg.minPackV) curDchg.minPackV = pv;
+            if (rowMin < curDchg.minCellV) { curDchg.minCellV = rowMin; curDchg.minCellIdx = rowMinIdx + 1; }
+            if (!isNaN(soc)) curDchg.endSoc = soc;
+          }
+        } else if (curDchg) {
+          dischargeSessions.push(curDchg);
+          curDchg = null;
+        }
+
+        if (rowMinIdx >= 0) cellStats[rowMinIdx].minCount++;
+        const diff = rowMax - rowMin;
+        if (diff > maxDiffV && rowMin > 0) {
+          maxDiffV = diff;
+          maxDiffRow = { excelRow: exRow, time: timeStr, minV: rowMin, maxV: rowMax, minCell: rowMinIdx + 1, minIdx: rowMinIdx, diff };
+        }
+
+        if (idx % step === 0) {
+          chartLabels.push(String(timeStr || '').split(' ')[1] || timeStr);
+          chartPackV.push(pv);
+          chartCurrA.push(cur);
+          chartMinCellV.push(rowMin === Infinity ? null : rowMin);
+        }
+      });
+
+      if (curDchg) dischargeSessions.push(curDchg);
+      if (curDriftSess) globalShuntDriftSessions.push(curDriftSess);
+
+      if (balRows.length) {
+        balRows.forEach(br => {
+          for (let i = 0; i < numCells; i++) {
+            const val = String(br[`Balancing state ${i + 1}`] || '');
+            if (val.toLowerCase() === 'balance') cellStats[i].balCount++;
+          }
+        });
+      }
+
+      const worstCell = [...cellStats].sort((a, b) => a.min - b.min)[0];
+
+      let tempKeys = [];
+      if (tempRows.length) {
+        tempKeys = Object.keys(tempRows[0]).filter(k =>
+          k.toLowerCase().includes('cell temp') || k.toLowerCase().includes('celltemp')
+        );
+      }
+      let minTemp = Infinity, maxTemp = -Infinity, maxDiffTemp = 0, maxDiffTempTime = '--', maxDiffTempRow = '--';
+      const tempChartLabels = [];
+      const tempSeries = tempKeys.map(() => []);
+      const tStep = Math.max(1, Math.floor(tempRows.length / 300));
+
+      tempRows.forEach((tr, idx) => {
+        let rMin = Infinity, rMax = -Infinity;
+        tempKeys.forEach((tk, tIdx) => {
+          const tv = parseNum(tr[tk]);
+          if (!isNaN(tv) && tv > -50 && tv < 150) {
+            if (tv < minTemp) minTemp = tv;
+            if (tv > maxTemp) maxTemp = tv;
+            if (tv < rMin) rMin = tv;
+            if (tv > rMax) rMax = tv;
+            if (idx % tStep === 0) tempSeries[tIdx].push(tv);
+          } else if (idx % tStep === 0) {
+            tempSeries[tIdx].push(null);
+          }
+        });
+        if (rMax - rMin > maxDiffTemp && rMin !== Infinity) {
+          maxDiffTemp = rMax - rMin;
+          maxDiffTempTime = tr['Time'];
+          maxDiffTempRow = tr._excelRow;
+        }
+        if (idx % tStep === 0) {
+          tempChartLabels.push(String(tr['Time'] || '').split(' ')[1] || tr['Time']);
+        }
+      });
+
+      let maxShownSoc = -Infinity, minShownSoc = Infinity;
+      let socVoltMismatches = [];
+      let insulMin = Infinity, insulFaultCount = 0;
+      let relayFaults = [];
+      const chartSoc = [];
+
+      const voltByTime = new Map();
+      voltRows.forEach(vr => {
+        if (vr['Time']) voltByTime.set(String(vr['Time']).trim(), vr);
+      });
+
+      sysRows.forEach((sr, idx) => {
+        const exRow = sr._excelRow;
+        const timeStr = sr['Time'];
+        const soc = parseNum(sr['Shown SOC（%）'] ?? sr['Shown SOC(%)']);
+        const accV = parseNum(sr['Acc. voltage'] ?? sr['Acc. voltage(V)']);
+        const insul = parseNum(sr['Sys. insul. resistance'] ?? sr['Sys. insul. resistance(KΩ)']);
+        if (!isNaN(soc)) {
+          if (soc > maxShownSoc) maxShownSoc = soc;
+          if (soc < minShownSoc) minShownSoc = soc;
+        }
+        if (!isNaN(insul) && insul < insulMin) insulMin = insul;
+        if (insul === 0) insulFaultCount++;
+
+        ['Relay 0', 'Relay 1', 'Relay 2', 'Relay 3', 'Relay 4'].forEach(rk => {
+          if (sr[rk] !== undefined && sr[rk] !== null) {
+            const rv = String(sr[rk]).toLowerCase();
+            if (rv.includes('weld') || rv.includes('stick') || rv.includes('fault') || rv === '3' || rv === '4') {
+              relayFaults.push({ excelRow: exRow, time: timeStr, relay: rk, status: sr[rk] });
+            }
+          }
+        });
+
+        const vr = voltByTime.get(String(timeStr || '').trim());
+        const packV = vr ? parseNum(vr['Pack volt.(V)']) : accV;
+        const cur = vr ? parseNum(vr['Current(A)']) : 0;
+        let minCellV = Infinity;
+        if (vr) {
+          cellKeys.forEach(ck => {
+            const cv = parseNum(vr[ck]);
+            if (!isNaN(cv) && cv > 0 && cv < minCellV) minCellV = cv;
+          });
+        }
+
+        const mismatchReason = checkSocVoltageMismatch(soc, packV, cur, minCellV === Infinity ? 0 : minCellV, numCells);
+        if (mismatchReason) {
+          socVoltMismatches.push({
+            excelRow: vr ? vr._excelRow : exRow,
+            time: timeStr,
+            soc,
+            packV,
+            cur,
+            minCellV: minCellV === Infinity ? '--' : minCellV,
+            reason: mismatchReason
+          });
+        }
+
+        if (idx % step === 0) {
+          chartSoc.push(isNaN(soc) ? null : soc);
+        }
+      });
+
+      const reached100 = maxShownSoc >= 99.5;
+
+      globalAlarmEvents = [];
+      if (alarmRows.length) {
+        // Explicitly ignore '_excelRow', 'Time', 'Alarm number' (BOM already stripped by cleanKey)
+        const ignoreCols = ['_excelRow', 'Time', 'Alarm number'];
+        const alarmCols = Object.keys(alarmRows[0]).filter(k => !ignoreCols.includes(k));
+        const activeTrackers = {};
+
+        alarmRows.forEach(ar => {
+          const exRow = ar._excelRow;
+          const timeStr = ar['Time'];
+          alarmCols.forEach(col => {
+            const val = ar[col];
+            const isActive = val !== null && val !== undefined && String(val).trim() !== '' && String(val).toLowerCase() !== 'normal' && String(val) !== '0';
+            if (isActive) {
+              if (!activeTrackers[col]) {
+                const vr = voltByTime.get(String(timeStr || '').trim());
+                let snapshot = '';
+                if (vr) {
+                  let rMin = Infinity, rMinIdx = -1;
+                  cellKeys.forEach((ck, i) => {
+                    const v = parseNum(vr[ck]);
+                    if (!isNaN(v) && v < rMin) { rMin = v; rMinIdx = i; }
+                  });
+                  snapshot = `Pack: ${vr['Pack volt.(V)']}V | I: ${vr['Current(A)']}A | Min Cell #${rMinIdx + 1} (${cellKeys[rMinIdx]}): ${rMin}mV`;
+                }
+                activeTrackers[col] = {
+                  code: col,
+                  level: String(val),
+                  startRow: exRow,
+                  endRow: exRow,
+                  startTime: timeStr,
+                  endTime: timeStr,
+                  count: 1,
+                  snapshot
+                };
+              } else {
+                activeTrackers[col].endRow = exRow;
+                activeTrackers[col].endTime = timeStr;
+                activeTrackers[col].count++;
+                if (String(val).includes('3')) activeTrackers[col].level = String(val);
+              }
+            } else if (activeTrackers[col]) {
+              globalAlarmEvents.push(activeTrackers[col]);
+              delete activeTrackers[col];
+            }
+          });
+        });
+        Object.values(activeTrackers).forEach(ev => globalAlarmEvents.push(ev));
+      }
+
+      const disabledTempCount = tempDisRows.length ? Math.max(...tempDisRows.map(r => parseNum(r['Disabled count']) || 0)) : 0;
+
+      renderSummaryCards({
+        maxDiffV, maxDiffRow, worstCell,
+        minTemp, maxTemp, maxDiffTemp, maxDiffTempTime, maxDiffTempRow,
+        reached100, maxShownSoc, minShownSoc,
+        maxDischargeA, maxDischargeTime, maxDischargeRow, maxChargeA, maxChargeTime, maxChargeRow,
+        socVoltMismatches, globalAlarmEvents, dischargeSessions
+      });
+
+      renderDiagnosticConclusions({
+        maxDiffV, maxDiffRow, worstCell, maxDiffTemp, maxTemp, reached100, maxShownSoc,
+        maxDischargeA, maxDischargeRow, maxDischargeTime, socVoltMismatches, globalAlarmEvents, insulFaultCount, zeroCurrentCount
+      });
+
+      renderAlarmSection(globalAlarmEvents);
+      renderDischargeAndSocSection(dischargeSessions, socVoltMismatches);
+      renderCellAndTempSection(cellStats, tempChartLabels, tempKeys, tempSeries);
+      renderAdvancedSection({
+        insulMin, insulFaultCount, relayFaults,
+        zeroCurrentCount, zeroCurrentAvg: zeroCurrentCount ? (zeroCurrentSum / zeroCurrentCount).toFixed(2) : 0,
+        extraCloudInfo: `Số cảm biến nhiệt bị vô hiệu hóa (Mask 0xBE): <b>${disabledTempCount}</b> | Bản ghi sạc (0x99): <b>${chgRows.length}</b> | Bản ghi DTU Cloud: <b>${dtuRows.length}</b>.`
+      });
+      renderMainCharts(chartLabels, chartPackV, chartCurrA, chartSoc, chartMinCellV);
+
+      document.getElementById('loadingBox').classList.add('hidden');
+      document.getElementById('reportContainer').classList.remove('hidden');
+      globalExportSummary = {
+        fileName,
+        hwid,
+        fwid,
+        burnId,
+        scid,
+        releaseName: fwName,
+        fwVer,
+        totalChgHours,
+        totalDchgHours,
+        totalWorkHours,
+        accChgEnergy,
+        accDchgEnergy,
+        sohVal,
+        cycles,
+        maxDiffV,
+        worstCell: worstCell ? `Cell #${worstCell.index + 1} (${worstCell.min}mV)` : '--',
+        alarmCodes: [...new Set(globalAlarmEvents.map(e => e.code))].join(', ') || 'Không có lỗi',
+        socMismatchCount: socVoltMismatches.length,
+        shuntDriftCount: zeroCurrentCount,
+        timeRange: `${startTime} -> ${endTime}`
+      };
+      try { localStorage.setItem('eikto_bms_latest_summary', JSON.stringify(globalExportSummary)); } catch(e) {}
+
+      document.getElementById('btnPrint').classList.remove('hidden');
+      document.getElementById('btnSendToReport').classList.remove('hidden');
+    }
+
+    function renderSummaryCards(d) {
+      const cellOk = d.maxDiffV <= 150;
+      const tempOk = d.maxDiffTemp <= 5 && d.maxTemp <= 45;
+      const chgOk = d.reached100;
+      const dchgOk = d.maxDischargeA <= 400;
+      const socOk = d.socVoltMismatches.length === 0;
+
+      const totalIssues = [cellOk, tempOk, chgOk, dchgOk, socOk].filter(x => !x).length + (d.globalAlarmEvents.length > 0 ? 1 : 0);
+      const healthBadge = document.getElementById('overallHealthBadge');
+      if (totalIssues === 0) {
+        healthBadge.className = 'px-5 py-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-left lg:text-right';
+        healthBadge.innerHTML = `<div class="text-xs font-bold uppercase">Kết luận tổng thể</div><div class="text-lg font-extrabold text-emerald-700">&#9989; ĐẠT CHUẨN VẬN HÀNH</div>`;
+      } else {
+        healthBadge.className = 'px-5 py-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-900 text-left lg:text-right';
+        healthBadge.innerHTML = `<div class="text-xs font-bold uppercase">Kết luận tổng thể</div><div class="text-lg font-extrabold text-rose-700">&#9888; PHÁT HIỆN ${d.globalAlarmEvents.length} ĐỢT LỖI &amp; ${totalIssues} CẢNH BÁO</div>`;
+      }
+
+      const cards = [
+        {
+          title: '1. Độ Đồng Đều Điện Áp Cell',
+          status: cellOk ? 'ĐỒNG ĐỀU' : 'LỆCH ÁP NGHIÊM TRỌNG',
+          ok: cellOk,
+          metric: `Chênh lệch Max: ${d.maxDiffV} mV`,
+          detail: d.maxDiffRow
+            ? `Đỉnh điểm tại <b>Dòng Excel #${d.maxDiffRow.excelRow}</b> (${d.maxDiffRow.time}): <b>Cell #${d.maxDiffRow.minCell}</b> tụt còn <b>${(d.maxDiffRow.minV/1000).toFixed(3)}V</b> trong khi Cell cao nhất đạt <b>${(d.maxDiffRow.maxV/1000).toFixed(3)}V</b>.`
+            : 'Điện áp giữa các cell đồng đều.'
+        },
+        {
+          title: '2. Chênh Lệch & Ngưỡng Nhiệt Độ',
+          status: tempOk ? 'ỔN ĐỊNH' : (d.maxTemp > 45 ? 'NHIỆT VẬN HÀNH CAO' : 'CHÊNH LỆCH NHIỆT'),
+          ok: tempOk,
+          metric: `Max: ${d.maxTemp}°C | Chênh lệch: ${d.maxDiffTemp}°C`,
+          detail: tempOk
+            ? `Dải nhiệt ${d.minTemp}°C ~ ${d.maxTemp}°C, chênh lệch giữa các cảm biến NTC đồng đều (&Delta;T &le; 5°C).`
+            : `Dải nhiệt ${d.minTemp}°C ~ ${d.maxTemp}°C (chênh lệch ${d.maxDiffTemp}°C tại Dòng #${d.maxDiffTempRow} lúc ${d.maxDiffTempTime}).`
+        },
+        {
+          title: '3. Khả Năng Sạc Đầy 100% SOC',
+          status: chgOk ? 'ĐẠT 100% SOC' : 'CHƯA ĐẠT 100%',
+          ok: chgOk,
+          metric: `SOC Cao Nhất: ${d.maxShownSoc.toFixed(1)}%`,
+          detail: chgOk
+            ? `Hệ thống sạc đầy 100% thành công và kích hoạt cân bằng cell cuối sạc.`
+            : `SOC chỉ đạt tối đa ${d.maxShownSoc.toFixed(1)}%. Thường do cell yếu chạm ngưỡng cắt sớm hoặc sai chiến lược sạc đầy BMS (Mục 4.14 Manual).`
+        },
+        {
+          title: '4. Dòng Xả & Dòng Sạc Cực Đại',
+          status: dchgOk ? `${d.dischargeSessions.length} ĐỢT XẢ TẢI` : 'TẢI ĐỈNH RẤT CAO (>400A)',
+          ok: dchgOk,
+          metric: `Xả Max: ${d.maxDischargeA.toFixed(1)} A | Sạc Max: ${d.maxChargeA.toFixed(1)} A`,
+          detail: `Xả đỉnh tại <b>Dòng Excel #${d.maxDischargeRow}</b> (${d.maxDischargeTime}). Sạc đỉnh <b>${d.maxChargeA.toFixed(1)}A</b> tại <b>Dòng #${d.maxChargeRow}</b> (${d.maxChargeTime}). Xem chi tiết từng đợt xả tại <b>Tab 3</b>.`
+        },
+        {
+          title: '5. Đối Chiếu SOC vs Điện Áp Thực',
+          status: socOk ? 'ĐỒNG BỘ CHUẨN' : 'SAI LỆCH SOC / ÁP THỰC',
+          ok: socOk,
+          metric: socOk ? `Dải SOC: ${d.minShownSoc.toFixed(1)}% → ${d.maxShownSoc.toFixed(1)}%` : `Phát hiện ${d.socVoltMismatches.length} mẫu lệch SOC`,
+          detail: socOk
+            ? `Tương quan giữa SOC hiển thị và điện áp tổng/cell phù hợp đặc tuyến LiFePO4.`
+            : `Tại <b>Dòng Excel #${d.socVoltMismatches[0].excelRow}</b> (${d.socVoltMismatches[0].time}): <b>${d.socVoltMismatches[0].reason}</b>. Xem danh sách đầy đủ tại <b>Tab 3</b>.`
+        },
+        {
+          title: '6. Tổng Hợp Cảnh Báo Hệ Thống',
+          status: d.globalAlarmEvents.length === 0 ? 'KHÔNG CÓ LỖI' : `${d.globalAlarmEvents.length} ĐỢT CẢNH BÁO`,
+          ok: d.globalAlarmEvents.length === 0,
+          metric: `Mã lỗi: ${[...new Set(d.globalAlarmEvents.map(e => e.code))].join(', ') || 'Không'}`,
+          detail: `Xem chi tiết số Dòng Excel, giờ bắt đầu/kết thúc và nơi tra cứu toàn bộ báo cáo lỗi tại <b>Tab 2</b>.`
+        }
+      ];
+
+      document.getElementById('coreChecksGrid').innerHTML = cards.map(c => `
+        <div class="card p-5 border ${c.ok ? 'border-slate-200' : 'border-rose-300 bg-rose-50/30'} flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">${c.title}</span>
+              <span class="px-2 py-0.5 text-[11px] font-bold rounded-full shrink-0 ${c.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${c.status}</span>
+            </div>
+            <div class="text-lg font-extrabold text-slate-900 mb-2">${c.metric}</div>
+            <p class="text-xs text-slate-600 leading-relaxed">${c.detail}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderDiagnosticConclusions(d) {
+      const items = [];
+      if (d.maxDiffV > 150) {
+        items.push(`<div class="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-950">
+          <b>[Lệch áp Cell nghiêm trọng - &Delta;V = ${d.maxDiffV} mV tại Dòng Excel #${d.maxDiffRow.excelRow}]:</b> Cell yếu nhất là <b>Cell #${d.worstCell.index + 1} (${d.worstCell.colName})</b> tụt đáy xuống <b>${d.worstCell.min} mV</b> (~${(d.worstCell.min/1000).toFixed(2)}V) tại Dòng Excel #${d.worstCell.minRow}. Theo <b>Mục 4.4.2 Service Manual</b>: Sạc đầy pack lên 100%, sau đó dùng nguồn DC ngoài (cài đặt <b>&le; 3.75V / &le; 3A</b>) kẹp trực tiếp vào dây cân bằng của Cell #${d.worstCell.index + 1} (cực + vào B${d.worstCell.index + 1}+, cực - vào B${d.worstCell.index}+) để sạc bù lên 3.6V. Nếu sau khi cân bằng cell này vẫn tụt nhanh khi xả và tăng vọt khi sạc, cần thay thế module cell.
+        </div>`);
+      }
+      if (d.socVoltMismatches.length > 0) {
+        const firstM = d.socVoltMismatches[0];
+        items.push(`<div class="p-3.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-950">
+          <b>[Sai lệch SOC so với Điện Áp Thực (${d.socVoltMismatches.length} bản ghi)]:</b> Ví dụ tại <b>Dòng Excel #${firstM.excelRow}</b> (${firstM.time}), SOC hiển thị <b>${firstM.soc}%</b> nhưng điện áp tổng chỉ còn <b>${firstM.packV}V</b> (cell thấp nhất ${firstM.minCellV}mV). Theo <b>Mục 4.4.1 &amp; 4.4.2 Service Manual</b>, nguyên nhân gồm: (1) Lệch áp 1 cell tụt sâu dưới 2.75V khiến BMS báo thấp áp dù dung lượng trung bình còn 26–39%; hoặc (2) Trôi điểm 0 cảm biến Shunt làm sai lệch phép đếm SOC &rarr; cần vệ sinh giắc Shunt/cổng H và thực hiện hiệu chuẩn <b>Shunt 0A</b>.
+        </div>`);
+      }
+      if (d.insulFaultCount > 0) {
+        items.push(`<div class="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-950">
+          <b>[Phát hiện lỗi Cách Điện / Rò Điện - Insulation / 12AL]:</b> Điện trở cách điện giảm về <b>0 k&Omega;</b>. Theo <b>Mục 4.9 Service Manual</b>: Rút giắc xả khỏi xe nâng và khởi động lại pin. Nếu hết lỗi &rarr; rò điện từ hệ thống điện/đèn trên xe nâng. Nếu vẫn báo lỗi &rarr; mở nắp kiểm tra đầu nối PBC có bị lỏng/chảy nhựa không, kiểm tra dây cáp cọ nắp thùng, mạt hàn đâm thủng vỏ cáp hoặc ốc bắt module nhôm.
+        </div>`);
+      }
+      if (d.zeroCurrentCount > 15) {
+        items.push(`<div class="p-3.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-950">
+          <b>[Phát hiện trôi điểm 0 dòng điện Shunt (${d.zeroCurrentCount} mẫu / ${globalShuntDriftSessions.length} đợt)]:</b> Ghi nhận dòng điện nhỏ bất thường khi nghỉ. Theo <b>Mục 3.1.4 &amp; 4.4.1 Service Manual</b>: Ngắt tải xe nâng và bộ sạc, mở phần mềm iBMS PC Utility thực hiện lệnh <b>Shunt Zero Calibration (hiệu chuẩn 0A)</b>.
+          <button onclick="document.querySelectorAll('.tab-btn')[4].click(); setTimeout(() => document.getElementById('shuntDriftSection').scrollIntoView({behavior:'smooth'}), 50);" class="ml-2 underline font-bold text-sky-700 hover:text-sky-900 no-print">Xem danh sách ngày giờ &rarr;</button>
+        </div>`);
+      }
+      if (!items.length) {
+        items.push(`<div class="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-950">
+          <b>Hệ thống hoạt động ổn định:</b> Không phát hiện sai lệch nghiêm trọng về điện áp cell, nhiệt độ hoặc cách điện trong khoảng thời gian ghi dữ liệu.
+        </div>`);
+      }
+      document.getElementById('diagnosticConclusionList').innerHTML = items.join('');
+    }
+
+    function renderAlarmSection(events) {
+      document.getElementById('alarmCountTab').textContent = events.length;
+      const filterSelect = document.getElementById('alarmFilter');
+      const uniqueCodes = [...new Set(events.map(e => e.code))];
+      filterSelect.innerHTML = `<option value="ALL">Tất cả loại lỗi (${events.length} đợt)</option>` +
+        uniqueCodes.map(c => `<option value="${c}">${c} (${events.filter(e => e.code === c).length} đợt)</option>`).join('');
+      renderAlarmTable();
+    }
+
+    function renderAlarmTable() {
+      const filter = document.getElementById('alarmFilter').value;
+      const filtered = filter === 'ALL' ? globalAlarmEvents : globalAlarmEvents.filter(e => e.code === filter);
+      const tbody = document.getElementById('alarmTableBody');
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-500">Không ghi nhận cảnh báo lỗi nào trong file dữ liệu này.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(ev => {
+        const kb = MANUAL_KB[ev.code] || { round: '--', name: ev.code, cause: 'Cảnh báo hệ thống BMS', fix: 'Kiểm tra chi tiết bằng phần mềm iBMS PC Utility.' };
+        const isLvl3 = ev.level.includes('3') || ev.code === 'Insulation' || ev.code === 'DchgUV';
+        return `
+          <tr class="hover:bg-slate-50 align-top">
+            <td class="py-3 px-3">
+              <div class="font-bold mono text-rose-700">${ev.code}</div>
+              <div class="text-[11px] text-slate-500">Màn tròn: <b>${kb.round}</b> | ${kb.name}</div>
+            </td>
+            <td class="py-3 px-3">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold ${isLvl3 ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'}">${ev.level}</span>
+            </td>
+            <td class="py-3 px-3 mono font-bold text-sky-800 whitespace-nowrap">
+              Dòng #${ev.startRow} &rarr; #${ev.endRow}
+            </td>
+            <td class="py-3 px-3 mono text-slate-800">
+              <div><b>Từ:</b> ${ev.startTime}</div>
+              <div><b>Đến:</b> ${ev.endTime}</div>
+            </td>
+            <td class="py-3 px-3 font-semibold text-slate-700 whitespace-nowrap">${ev.count} mẫu</td>
+            <td class="py-3 px-3 mono text-[11px] text-slate-600">${ev.snapshot || '--'}</td>
+            <td class="py-3 px-3 text-slate-700 leading-relaxed">
+              <div><b>Nguyên nhân:</b> ${kb.cause}</div>
+              <div class="mt-1 text-sky-900"><b>Xử lý:</b> ${kb.fix}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderDischargeAndSocSection(sessions, mismatches) {
+      document.getElementById('dchgCountTab').textContent = sessions.length;
+      const dBody = document.getElementById('dischargeTableBody');
+      if (!sessions.length) {
+        dBody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-500">Không ghi nhận đợt xả tải nào (&lt; -2A) trong file dữ liệu.</td></tr>`;
+      } else {
+        dBody.innerHTML = sessions.map((s, idx) => {
+          const hasDrop = s.minCellV < 2850 || s.minPackV <= 48.5;
+          return `
+            <tr class="${hasDrop ? 'bg-rose-50/50' : 'hover:bg-slate-50'}">
+              <td class="py-2.5 px-3 font-bold text-slate-900">Đợt #${idx + 1}</td>
+              <td class="py-2.5 px-3 mono font-bold text-sky-800">Dòng #${s.startRow} &rarr; #${s.endRow} <span class="text-slate-400 font-normal">(${s.samples} mẫu)</span></td>
+              <td class="py-2.5 px-3 mono text-slate-700">${s.startTime} &rarr; ${s.endTime}</td>
+              <td class="py-2.5 px-3 mono font-bold text-amber-700">-${s.maxA.toFixed(1)} A</td>
+              <td class="py-2.5 px-3 mono font-semibold ${s.minPackV <= 48.5 ? 'text-rose-700' : 'text-slate-800'}">${s.minPackV} V</td>
+              <td class="py-2.5 px-3 mono font-bold ${s.minCellV < 2850 ? 'text-rose-600' : 'text-slate-800'}">${s.minCellV} mV (Cell #${s.minCellIdx})</td>
+              <td class="py-2.5 px-3 mono text-slate-700">${isNaN(s.startSoc) ? '--' : s.startSoc + '%'} &rarr; ${isNaN(s.endSoc) ? '--' : s.endSoc + '%'}</td>
+              <td class="py-2.5 px-3">
+                ${hasDrop
+                  ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Sụt áp thấp khi xả</span>'
+                  : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Xả ổn định</span>'}
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const mBody = document.getElementById('socMismatchTableBody');
+      if (!mismatches.length) {
+        mBody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-emerald-700 font-semibold">SOC hiển thị đồng bộ chuẩn xác với điện áp thực tế trên toàn bộ dữ liệu.</td></tr>`;
+      } else {
+        // Sample up to 60 representative mismatch rows so table stays fast & readable
+        const mStep = Math.max(1, Math.floor(mismatches.length / 60));
+        const sampled = mismatches.filter((_, i) => i % mStep === 0);
+        mBody.innerHTML = sampled.map(m => `
+          <tr class="hover:bg-rose-50/40">
+            <td class="py-2.5 px-3 mono font-bold text-sky-800">Dòng #${m.excelRow}</td>
+            <td class="py-2.5 px-3 mono text-slate-800">${m.time}</td>
+            <td class="py-2.5 px-3 mono font-bold text-amber-700">${m.soc}%</td>
+            <td class="py-2.5 px-3 mono font-bold text-rose-700">${m.packV} V</td>
+            <td class="py-2.5 px-3 mono text-slate-700">${m.cur} A</td>
+            <td class="py-2.5 px-3 mono font-bold text-rose-600">${m.minCellV} mV</td>
+            <td class="py-2.5 px-3 text-slate-700">${m.reason}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function renderCellAndTempSection(cellStats, tempLabels, tempKeys, tempSeries) {
+      document.getElementById('cellStatsTableBody').innerHTML = cellStats.map(st => {
+        const avg = st.count ? Math.round(st.sum / st.count) : 0;
+        const delta = st.max - st.min;
+        const isWeak = st.min < 2850 || delta > 450;
+        return `
+          <tr class="${isWeak ? 'bg-rose-50/70' : 'hover:bg-slate-50'}">
+            <td class="py-2.5 px-3 font-bold text-slate-900">${st.label}</td>
+            <td class="py-2.5 px-3 mono font-bold ${st.min < 2850 ? 'text-rose-600' : 'text-slate-800'}">
+              ${st.min === Infinity ? '--' : st.min} mV
+              <div class="text-[10px] text-slate-500 font-normal">Dòng #${st.minRow} (${st.minTime})</div>
+            </td>
+            <td class="py-2.5 px-3 mono text-slate-700">${avg}</td>
+            <td class="py-2.5 px-3 mono text-slate-700">${st.max === -Infinity ? '--' : st.max}</td>
+            <td class="py-2.5 px-3 mono font-semibold ${delta > 450 ? 'text-amber-700' : 'text-slate-700'}">${delta}</td>
+            <td class="py-2.5 px-3 mono text-slate-700">${st.minCount} lần</td>
+            <td class="py-2.5 px-3 text-slate-700">${st.balCount > 0 ? `<span class="text-sky-700 font-semibold">Có (${st.balCount} mẫu)</span>` : 'Không'}</td>
+            <td class="py-2.5 px-3">
+              ${isWeak
+                ? '<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">Cell Yếu / Lệch Áp</span>'
+                : '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Bình thường</span>'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      if (charts.cellBar) charts.cellBar.destroy();
+      charts.cellBar = new Chart(document.getElementById('chartCellBar'), {
+        type: 'bar',
+        data: {
+          labels: cellStats.map(c => `#${c.index + 1}`),
+          datasets: [
+            { label: 'Thấp nhất (Min mV)', data: cellStats.map(c => c.min), backgroundColor: '#ef4444' },
+            { label: 'Trung bình (Avg mV)', data: cellStats.map(c => Math.round(c.sum / (c.count || 1))), backgroundColor: '#0ea5e9' },
+            { label: 'Cao nhất (Max mV)', data: cellStats.map(c => c.max), backgroundColor: '#10b981' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: { y: { min: 2500, title: { display: true, text: 'Điện áp (mV)' } } }
+        }
+      });
+
+      if (charts.temp) charts.temp.destroy();
+      const colors = ['#0284c7', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#64748b'];
+      charts.temp = new Chart(document.getElementById('chartTemp'), {
+        type: 'line',
+        data: {
+          labels: tempLabels,
+          datasets: tempKeys.map((tk, i) => ({
+            label: tk,
+            data: tempSeries[i],
+            borderColor: colors[i % colors.length],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            tension: 0.2
+          }))
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderAdvancedSection(adv) {
+      const items = [
+        {
+          title: 'Kiểm Tra Cách Điện & Rò Điện',
+          badge: adv.insulFaultCount > 0 ? 'PHÁT HIỆN RÒ ĐIỆN' : 'AN TOÀN',
+          ok: adv.insulFaultCount === 0,
+          body: adv.insulFaultCount > 0
+            ? `Phát hiện <b>${adv.insulFaultCount}</b> bản ghi điện trở cách điện giảm về <b>0 k&Omega;</b> (kích hoạt cảnh báo <b>Insulation / 12AL</b>). Cần rút giắc xả xe nâng để khoanh vùng rò điện từ xe hay từ bên trong thùng pin (Mục 4.9 Manual).`
+            : `Điện trở cách điện hệ thống ổn định (Min: ${adv.insulMin} k&Omega;), không phát hiện rò điện ra vỏ.`
+        },
+        {
+          title: 'Trạng Thái Relay / Contactor',
+          badge: adv.relayFaults.length > 0 ? 'LỖI RELAY' : 'HOẠT ĐỘNG TỐT',
+          ok: adv.relayFaults.length === 0,
+          body: adv.relayFaults.length > 0
+            ? `Ghi nhận ${adv.relayFaults.length} lần bất thường trạng thái Relay (dính tiếp điểm hoặc không đóng). Kiểm tra điện áp cuộn hút 12V và điện áp dư tụ xe nâng (Mục 4.13 Manual).`
+            : `Các Relay đóng/ngắt đúng logic điều khiển của BMS, không có hiện tượng dính tiếp điểm (Welding closed - trạng thái 3).`
+        },
+        {
+          title: 'Độ Chính Xác Cảm Biến Dòng Shunt (0A Drift)',
+          badge: adv.zeroCurrentCount > 15 ? 'CẦN HIỆU CHUẨN 0A' : 'CHUẨN XÁC',
+          ok: adv.zeroCurrentCount <= 15,
+          body: adv.zeroCurrentCount > 15
+            ? `Ghi nhận <b>${adv.zeroCurrentCount} mẫu</b> (chia thành <b>${globalShuntDriftSessions.length} đợt</b>) có dòng rò nhỏ bất thường (TB <b>${adv.zeroCurrentAvg}A</b>) khi tải nhẹ/chờ. Xem bảng danh sách ngày giờ chi tiết ngay bên dưới hoặc bấm <b>Xuất CSV</b> để làm báo cáo thực hiện <b>Shunt Zero Calibration</b> trên phần mềm iBMS (Mục 3.1.4 Manual).`
+            : `Cảm biến dòng Shunt về 0.0A chuẩn xác khi ngắt tải, đảm bảo độ tin cậy phép tính tích phân Coulomb SOC.`
+        },
+        {
+          title: 'Thông Tin Phần Cứng, Cảm Biến & Năng Lượng Tích Lũy',
+          badge: 'ĐÃ ĐỐI CHIẾU',
+          ok: true,
+          body: adv.extraCloudInfo
+        }
+      ];
+
+      document.getElementById('advancedCardsGrid').innerHTML = items.map(it => `
+        <div class="card p-5 border ${it.ok ? 'border-slate-200' : 'border-amber-300'}">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h4 class="text-sm font-bold text-slate-900">${it.title}</h4>
+            <span class="px-2.5 py-0.5 text-[11px] font-bold rounded-full shrink-0 ${it.ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${it.badge}</span>
+          </div>
+          <p class="text-xs text-slate-600 leading-relaxed">${it.body}</p>
+        </div>
+      `).join('');
+
+      const sBody = document.getElementById('shuntDriftTableBody');
+      if (!globalShuntDriftSessions.length) {
+        sBody.innerHTML = `<tr><td colspan="8" class="py-5 text-center text-emerald-700 font-semibold">Không ghi nhận mẫu dòng rò nhỏ bất thường (|I| &le; 1.5A) nào trong dữ liệu.</td></tr>`;
+      } else {
+        sBody.innerHTML = globalShuntDriftSessions.map((sess, idx) => {
+          const avgA = (sess.sumA / sess.count).toFixed(2);
+          return `
+            <tr class="hover:bg-amber-50/50">
+              <td class="py-2.5 px-3 font-bold text-slate-900">Đợt #${idx + 1}</td>
+              <td class="py-2.5 px-3 mono font-bold text-sky-800">Dòng #${sess.startRow}${sess.endRow !== sess.startRow ? ' &rarr; #' + sess.endRow : ''}</td>
+              <td class="py-2.5 px-3 mono text-slate-800">${sess.startTime}${sess.endTime !== sess.startTime ? ' &rarr; ' + sess.endTime : ''}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-700">${sess.count} mẫu</td>
+              <td class="py-2.5 px-3 mono font-bold text-amber-700">${avgA} A</td>
+              <td class="py-2.5 px-3 mono text-slate-700">${sess.minA.toFixed(2)}A &rarr; ${sess.maxA.toFixed(2)}A</td>
+              <td class="py-2.5 px-3 mono text-slate-700">${sess.packV} V</td>
+              <td class="py-2.5 px-3 mono text-slate-700">${isNaN(sess.soc) ? '--' : sess.soc + '%'}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderMainCharts(labels, packV, currA, soc, minCellV) {
+      if (charts.packCur) charts.packCur.destroy();
+      charts.packCur = new Chart(document.getElementById('chartPackCurrent'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'Điện áp tổng (V)', data: packV, borderColor: '#0284c7', yAxisID: 'y', pointRadius: 0, borderWidth: 1.8 },
+            { label: 'Dòng điện (A)', data: currA, borderColor: '#f59e0b', yAxisID: 'y1', pointRadius: 0, borderWidth: 1.5 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: {
+            y: { type: 'linear', position: 'left', title: { display: true, text: 'Volt (V)' } },
+            y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Ampere (A)' } }
+          }
+        }
+      });
+
+      if (charts.socVolt) charts.socVolt.destroy();
+      charts.socVolt = new Chart(document.getElementById('chartSocVolt'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            { label: 'SOC hiển thị (%)', data: soc, borderColor: '#10b981', yAxisID: 'y', pointRadius: 0, borderWidth: 1.8 },
+            { label: 'Cell thấp nhất (mV)', data: minCellV, borderColor: '#ef4444', yAxisID: 'y1', pointRadius: 0, borderWidth: 1.5 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: {
+            y: { type: 'linear', position: 'left', min: 0, max: 100, title: { display: true, text: 'SOC (%)' } },
+            y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Min Cell (mV)' } }
+          }
+        }
+      });
+    }
+  </script>
+</body>
+</html>
