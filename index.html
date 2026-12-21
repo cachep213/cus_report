@@ -530,33 +530,33 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
     }
 
 function renderQueue() {
-  document.getElementById('queueCount').textContent = weeklyCases.length;
+  const countEl = document.getElementById('queueCount');
   const box = document.getElementById('queueList');
+  if (countEl) countEl.textContent = weeklyCases.length;
+  if (!box) return;
+
   if (!weeklyCases.length) {
     box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border border-dashed rounded-lg">Chưa có case nào trong tuần này.</div>`;
     if (typeof updateExcelStatusUI === 'function') updateExcelStatusUI();
     return;
   }
+
   box.innerHTML = weeklyCases.map((c, idx) => `
     <div onclick="openCaseModal(${idx})" class="cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50/60">
       <div class="flex items-center justify-between gap-2 mb-1">
-        <div class="text-xs font-bold text-slate-900 truncate">${c.customer} / <span class="mono text-sky-700">${c.serialNo}</span></div>
+        <div class="text-xs font-bold text-slate-900 truncate">${c.customer || ''} / <span class="mono text-sky-700">${c.serialNo || ''}</span></div>
         <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0">${c.serviceNo || 'Chưa có mã'}</span>
       </div>
       <div class="flex items-center justify-between gap-2">
         <div class="text-[11px] text-slate-600">Ảnh/file: <b>${(c.filesMeta || []).length}</b> | Trạng thái: <b>${c.status || '--'}</b></div>
-        <button
-          onclick="event.stopPropagation(); editCase(${idx})"
-          class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold shrink-0"
-        >
-          &#9998; Sửa
-        </button>
+        <button onclick="event.stopPropagation(); editCase(${idx})" class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold shrink-0">&#9998; Sửa</button>
       </div>
     </div>
   `).join('');
+
   if (typeof updateExcelStatusUI === 'function') updateExcelStatusUI();
 }
-    function editCase(idx) {
+function editCase(idx) {
   const c = weeklyCases[idx];
   if (!c) return;
 
