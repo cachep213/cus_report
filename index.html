@@ -229,10 +229,13 @@
           <p class="text-xs text-slate-500 mb-4">Bấm vào case để xem lại chi tiết &amp; hình ảnh trên Drive.</p>
 
           <div id="queueList" class="space-y-2.5 max-h-[420px] overflow-y-auto mb-4"></div>
-
+          <div id="excelSyncStatus" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">
+            Chưa cập nhật file Excel tuần này lên Drive.
+          </div>
           <button id="btnUploadExcel" onclick="uploadExcelToDrive()" class="w-full py-2.5 mb-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs shadow">
           &#9729; Cập Nhật File Excel Kẻ Ô Lên Drive
         </button>
+          
           <button onclick="exportWeeklyZip()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
             &#128230; Xuất File ZIP Báo Cáo Tuần (.zip)
           </button>
@@ -650,15 +653,60 @@ function arrayBufferToBase64(buffer) {
   }
   return btoa(binary);
 }
+const EXCEL_SYNC_KEY = 'eikto_excel_last_sync_v1';
 
+function getExcelSyncKey() {
+  const week = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
+  return `${EXCEL_SYNC_KEY}_${week}`;
+}
+
+function getCurrentCasesSignature() {
+  // Tạo dấu vân tay dựa trên số lượng case + nội dung hiện tại
+  return JSON.stringify(weeklyCases.map(c => [
+    c.id, c.status, c.failureDesc, c.troubleshooting, c.action, c.workingHours
+  ]));
+}
+
+function updateExcelStatusUI() {
+  const el = document.getElementById('excelSyncStatus');
+  if (!el) return;
+
+  const raw = localStorage.getItem(getExcelSyncKey());
+  if (!raw) {
+    el.className = 'text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2';
+    el.innerHTML = '&#9888; Chưa cập nhật file Excel tuần này lên Drive.';
+    return;
+  }
+
+  const info = JSON.parse(raw);
+  const isUpToDate = info.sig === getCurrentCasesSignature();
+
+  if (isUpToDate) {
+    el.className = 'text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2';
+    el.innerHTML = `&#9989; Đã cập nhật Excel (${info.count} case) lúc ${info.time}`;
+  } else {
+    el.className = 'text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-2';
+    el.innerHTML = `&#9888; Có thay đổi mới (lần cuối: ${info.time} - ${info.count} case). Cần cập nhật lại!`;
+  }
+}
 async function uploadExcelToDrive() {
   if (!sessionPinValue) return lockApp();
   if (!weeklyCases.length) return alert('Chưa có case nào trong tuần để cập nhật.');
 
+  // Kiểm tra xem đã upload bản này chưa
+  const currentSig = getCurrentCasesSignature();
+  const savedRaw = localStorage.getItem(getExcelSyncKey());
+  if (savedRaw) {
+    const saved = JSON.parse(savedRaw);
+    if (saved.sig === currentSig) {
+      const ok = confirm(`File Excel tuần này (${saved.count} case) đã được cập nhật lúc ${saved.time} và chưa có thay đổi mới.\n\nBạn có chắc chắn muốn tải lên lại không?`);
+      if (!ok) return;
+    }
+  }
+
   const btn = document.getElementById('btnUploadExcel');
   const oldText = btn ? btn.innerHTML : '';
 
-  // 1. Đổi chữ sang đang cập nhật và khóa nút
   if (btn) {
     btn.disabled = true;
     btn.innerHTML = '&#9203; Đang cập nhật lên Drive...';
@@ -671,7 +719,6 @@ async function uploadExcelToDrive() {
     const safeWeek = weekFolder.replace(/[\\/:*?"<>|]/g, '_');
     const fileName = `Service_List_${safeWeek}.xlsx`;
 
-    // Tạo file Excel có kẻ ô và tô màu
     const buffer = buildStyledWorkbookBuffer();
     const base64 = arrayBufferToBase64(buffer);
 
@@ -692,6 +739,15 @@ async function uploadExcelToDrive() {
     });
 
     await parseAppsScriptResponse(res);
+
+    // Lưu trạng thái đã upload
+    localStorage.setItem(getExcelSyncKey(), JSON.stringify({
+      sig: currentSig,
+      count: weeklyCases.length,
+      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN')
+    }));
+    updateExcelStatusUI();
+
     document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã cập nhật ${fileName}</span>`;
     alert(`Đã cập nhật file Excel "${fileName}" lên Google Drive thành công!`);
   } catch (err) {
@@ -699,7 +755,6 @@ async function uploadExcelToDrive() {
     document.getElementById('syncStatus').innerHTML = `<span class="text-rose-600">Lỗi cập nhật Excel</span>`;
     alert('Lỗi khi cập nhật Excel lên Drive: ' + err.message);
   } finally {
-    // 2. Xong việc (hoặc lỗi) thì trả lại nút như cũ
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = oldText;
@@ -774,6 +829,7 @@ async function exportWeeklyZip() {
 }
 document.getElementById('fWeekFolder').value = getCurrentWeekFolderName();
     renderQueue();
+    updateExcelStatusUI();
     if (sessionPinValue) {
       loadCasesFromDrive(true, true).then(ok => {
         if (ok) document.getElementById('pinLockScreen').classList.add('hidden');
