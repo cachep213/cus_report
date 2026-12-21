@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EIKTO Online Service Report &amp; Drive Sync</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background: #f1f5f9; color: #0f172a; }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+    .inp { width: 100%; padding: 0.5rem 0.75rem; font-size: 0.875rem; border: 1px solid #cbd5e1; border-radius: 0.5rem; background: #fff; outline: none; }
+    .inp:focus { border-color: #0284c7; box-shadow: 0 0 0 2px rgba(2,132,199,0.15); }
+    label { display: block; font-size: 0.75rem; font-weight: 600; color: #334155; margin-bottom: 0.25rem; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Màn hình khóa mã PIN -->
+  <div id="pinLockScreen" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl space-y-4">
+      <div>
+        <h2 class="text-lg font-extrabold text-slate-900">Nhập Mã PIN Truy Cập</h2>
+        <p class="text-xs text-slate-500 mt-1">Nhập mã PIN (4–8 số) khớp với <span class="mono">APP_PIN</span> trong Google Apps Script.</p>
+      </div>
+      <div>
+        <label>Mã PIN</label>
+        <input id="pinInput" type="password" inputmode="numeric" maxlength="8" class="inp mono text-center text-lg tracking-widest" placeholder="••••" onkeydown="if(event.key==='Enter') submitPin()" />
+      </div>
+      <p id="pinError" class="text-xs text-rose-600 font-semibold hidden"></p>
+      <button onclick="submitPin()" id="btnPinSubmit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm">
+        Mở khóa &amp; đồng bộ
+      </button>
+    </div>
+  </div>
+
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shadow">SR</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">EIKTO Service Report (Drive Sync)</h1>
+          <p class="text-xs text-slate-400">Xem lại case &amp; ảnh đa thiết bị qua Google Drive | Excel kẻ ô &amp; tô màu</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="importFromDiagnosticApp()" class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-2 rounded-lg text-xs font-semibold">
+          &#128279; Lấy từ BMS v6
+        </button>
+        <label class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-semibold mb-0">
+          &#128194; Nạp Excel BMS
+          <input type="file" id="directBmsInput" accept=".xlsx,.xls" class="hidden" onchange="readDirectBmsFile(this)" />
+        </label>
+        <button onclick="loadCasesFromDrive()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-2 rounded-lg text-xs font-semibold">
+          &#8635; Tải từ Drive
+        </button>
+        <button onclick="lockApp()" class="bg-rose-600 hover:bg-rose-500 text-white px-3 py-2 rounded-lg text-xs font-semibold">
+          &#128274; Khóa PIN
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <!-- Drive Config Bar -->
+    <div class="card p-4 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+      <div class="flex-grow">
+        <label>Google Apps Script Web App URL (dùng chung cho mọi điện thoại / máy tính)</label>
+        <input
+          id="driveApiUrl"
+          class="inp mono text-xs"
+          placeholder="https://script.google.com/macros/s/.../exec"
+          value="https://script.google.com/macros/s/AKfycbxL0zahbqe8-d8EIZgKMxC337xg9t_oAzwGhFnkuJ8VPDT-57pYHA6hSnL7DFQApPZ_/exec"
+          onchange="saveApiUrl()"
+        />
+      </div>
+      <div id="syncStatus" class="text-xs font-semibold text-emerald-700 pb-2 shrink-0">Đã cấu hình Drive URL</div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <!-- Left 2 cols -->
+      <div class="lg:col-span-2 space-y-5">
+        <div class="card p-5 sm:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-200">
+            <h2 class="text-base font-bold text-slate-900">1. Thông Tin Báo Cáo Bảo Hành</h2>
+            <span id="linkStatus" class="text-xs font-semibold text-slate-500">Chưa liên kết file BMS</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label>Tên thư mục tuần (Level 1)</label>
+              <input id="fWeekFolder" class="inp" value="Third week of December" onchange="loadCasesFromDrive(true)" />
+            </div>
+            <div>
+              <label>Kỹ sư (Engineer)</label>
+              <input id="fEngineer" class="inp" value="LONG" />
+            </div>
+            <div>
+              <label>Mã phiếu (Service No)</label>
+              <input id="fServiceNo" class="inp mono" value="VNAS202612005" />
+            </div>
+            <div>
+              <label>Ngày phản hồi</label>
+              <input id="fFeedbackDate" type="date" class="inp" />
+            </div>
+            <div>
+              <label>Khách hàng (Level 2)</label>
+              <input id="fCustomer" list="dlCustomers" class="inp" value="Vietnam SATO" />
+              <datalist id="dlCustomers"></datalist>
+            </div>
+            <div>
+              <label>Loại sản phẩm</label>
+              <select id="fProductType" class="inp"></select>
+            </div>
+            <div>
+              <label>Serial No. (Level 3)</label>
+              <input id="fSerialNo" class="inp mono font-semibold" placeholder="vd: 873G1V01064" />
+            </div>
+            <div>
+              <label>Model / Quy cách</label>
+              <input id="fModel" class="inp" placeholder="vd: 48V 250A" />
+            </div>
+            <div>
+              <label>Ngày sản xuất</label>
+              <input id="fProdDate" type="date" class="inp" />
+            </div>
+          </div>
+
+          <div class="mt-5 p-4 rounded-xl bg-sky-50/70 border border-sky-200">
+            <h3 class="text-xs font-bold text-sky-900 uppercase tracking-wider mb-3">&#9889; Thông Tin BMS &amp; Thời Gian</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div class="sm:col-span-2">
+                <label>BMS HWID</label>
+                <input id="fBmsHwid" class="inp mono text-xs" />
+              </div>
+              <div>
+                <label>FWID</label>
+                <input id="fBmsFwid" class="inp mono text-xs" />
+              </div>
+              <div>
+                <label>BurnID / SW</label>
+                <input id="fBmsBurnId" class="inp mono text-xs" />
+              </div>
+              <div>
+                <label>Tổng giờ sạc (h)</label>
+                <input id="fChgHours" type="number" step="0.1" class="inp mono" oninput="calcWorkingHours()" />
+              </div>
+              <div>
+                <label>Tổng giờ xả (h)</label>
+                <input id="fDchgHours" type="number" step="0.1" class="inp mono" oninput="calcWorkingHours()" />
+              </div>
+              <div>
+                <label>Working Hours</label>
+                <input id="fWorkingHours" type="number" step="0.1" class="inp mono font-bold text-sky-900" />
+              </div>
+              <div>
+                <label>SOH (%) / Cycles</label>
+                <input id="fSohCycles" class="inp mono" />
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label>Mô tả lỗi (Failure description)</label>
+              <textarea id="fFailureDesc" rows="2" class="inp"></textarea>
+            </div>
+            <div class="sm:col-span-2">
+              <label>Quá trình kiểm tra (Trouble shooting)</label>
+              <textarea id="fTroubleshooting" rows="2" class="inp"></textarea>
+            </div>
+            <div class="sm:col-span-2">
+              <label>Giải pháp (Action)</label>
+              <textarea id="fAction" rows="2" class="inp"></textarea>
+            </div>
+            <div>
+              <label>Bộ phận lỗi</label>
+              <select id="fFailurePart" class="inp"></select>
+            </div>
+            <div>
+              <label>Loại lỗi</label>
+              <select id="fFailureType" class="inp"></select>
+            </div>
+            <div>
+              <label>Trạng thái</label>
+              <select id="fStatus" class="inp">
+                <option value="Ongoing">Ongoing</option>
+                <option value="Done">Done</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </div>
+            <div>
+              <label>Ngày xử lý</label>
+              <input id="fSolutionDate" type="date" class="inp" />
+            </div>
+          </div>
+
+          <div class="mt-5 p-4 rounded-xl bg-slate-50 border border-dashed border-slate-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800">2. Đính Kèm Hình Ảnh / Log BMS</h3>
+                <p class="text-xs text-slate-500">Khi lưu sẽ tải thẳng lên thư mục Serial No. trên Google Drive.</p>
+              </div>
+              <label class="cursor-pointer bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow mb-0">
+                &#128247; Chọn Ảnh / File
+                <input type="file" id="evidenceInput" multiple accept="image/*,video/*,.xlsx,.xls,.pdf,.csv" class="hidden" onchange="handleEvidenceFiles(this)" />
+              </label>
+            </div>
+            <div id="evidencePreview" class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2"></div>
+          </div>
+
+          <div class="mt-5 flex flex-wrap justify-end gap-3">
+            <button onclick="resetForm()" class="px-4 py-2.5 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-100">Làm mới</button>
+            <button onclick="saveCaseAndSync()" id="btnSaveCase" class="px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">
+              &#9729; Lưu Case &amp; Đẩy Lên Drive
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right col -->
+      <div class="space-y-5">
+        <div class="card p-5 sticky top-20">
+          <h2 class="text-base font-bold text-slate-900 mb-1">3. Case Trong Tuần (<span id="queueCount">0</span>)</h2>
+          <p class="text-xs text-slate-500 mb-4">Bấm vào case để xem lại chi tiết &amp; hình ảnh trên Drive.</p>
+
+          <div id="queueList" class="space-y-2.5 max-h-[420px] overflow-y-auto mb-4"></div>
+
+          <button onclick="uploadExcelToDrive()" class="w-full py-2.5 mb-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs shadow">
+            &#9729; Cập Nhật File Excel Kẻ Ô Lên Drive
+          </button>
+          <button onclick="exportWeeklyZip()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
+            &#128230; Xuất File ZIP Báo Cáo Tuần (.zip)
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal xem ảnh & chi tiết case -->
+  <div id="caseModal" class="fixed inset-0 bg-slate-950/70 hidden items-center justify-center p-4 z-50" onclick="closeModal(event)">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-5 max-h-[90vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b pb-3 mb-4">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Chi tiết Case</h3>
+        <button onclick="document.getElementById('caseModal').classList.add('hidden')" class="text-slate-500 hover:text-slate-900 font-bold text-lg">&times;</button>
+      </div>
+      <div id="modalBody" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_DRIVE_URL = '';
+    const API_KEY_STORAGE = 'eikto_drive_webapp_url';
+    const PIN_SESSION_KEY = 'eikto_pin_session_v1';
+
+    const PRODUCT_TYPES = ["ADY charger", "APL charger", "Brazil battery", "Douch charger", "EFFIC charger", "EKT Forklift battery", "EP", "ES old battery", "ES2024 battery", "GF battery", "HD battery", "Inverter", "Italy battery", "MS old battery", "MS2024 battery", "NL", "SN charger", "SPE charger", "SW charger", "Turkey X-battery", "Turkey battery", "益佳通内销出口", "益佳通模组"];
+    const CUSTOMERS = ["Aliman-KSA", "Argentina SECCO", "Argentina Toyota", "Australia EKT", "Australia Fastcharge", "Bangladesh Mark", "Brazil ABC", "Brazil Armac", "Brazil Car Station", "Brazil Carmak", "Brazil EJR", "Brazil HPK", "Brazil JH", "Brazil KION", "Brazil NCA", "Brazil POWERTRAC", "Brazil Paletrans", "Brazil Pontes", "Brazil Rental", "Brazil Retrak", "Brazil SAFE", "Brazil SDO", "Brazil Santos", "Brazil TERMOV", "Brazil Toyota", "Brazil Transpiratininga", "Brazil Transportech", "Brazil Unipac", "Brazil Vamos", "Brazil Vertic", "Chile Multitecnica", "Chile Tattersall", "Colombia Tronex", "Columbia SEER/Silog", "Costa Rica CMS", "Czech Yale", "Dahbashi-KSA", "Dahbashi-UAE", "EKT Brazil", "EKT Europe", "EKT USA", "GRUMA Nutzfahrzeuge GmbH", "Germania Dimos", "Germany Industry Auto", "HK Gingerman", "HK Haishi", "HK Mforce", "Indonesia  ULTI", "Indonesia A&T", "Indonesia AS", "Indonesia Berca", "Indonesia DSL", "Indonesia EKT", "Indonesia KASANA", "Indonesia KIANIS", "Indonesia KMS", "Indonesia Krisbow", "Indonesia Padamas", "Indonesia SPP", "Indonesia Traknus", "Indonesia Xilin", "Indonesia kobexindo", "Israel Eagle", "Israel Equipment", "Israel Talron", "Italy Entreposto", "Italy Eurocarrelli", "Italy Futura", "Italy Genkinger", "Italy HPK", "Italy Lauri", "Italy RCM", "Italy Rime", "Italy Sates", "Italy TRECAR", "Italy Tranai", "Italy Unicar", "Japan Sanyo", "Jordan Space", "Kazakhstan Lifttruck", "Kuwait Stack Group", "Lithuania", "Malaysia EH", "Malaysia LETS", "Malaysia YER", "Mexico AYR", "Mexico Prime", "Mexico Sunlift", "New Zealand Liftrucks", "Pakistan Abdul", "Pakistan Caterpillar", "Pakistan ESCS", "Pakistan KKPower", "Philippines GLC", "Poland Energy On", "Poland WDX", "Portugal EM", "Qatar AAmotors", "Romania EcoBat", "Romania SC", "Romania cemps", "Russia AST", "Russia EKT", "Russia ISTK", "Russia Liftruck", "Russia Supreme", "Russia Tashkent", "Russia Trakresurs", "Russia Yandex", "Saudi AI", "Saudi Arabia-AL AWEER", "Serbia Jovic Servis", "Singapore EHA", "Singapore EST", "Singapore UMW", "South Africa", "South Korea DAE", "Spain HPK", "Spain TOMI", "TN", "Taiwan NA", "Taiwan Power", "Taiwan Ta Yih", "Thailand BA", "Turkey-EKTAKU", "UAE SPAN", "UK HPK", "USA GCK", "USA Shipit", "USA Stryten", "USA Sunbelt", "USA Venom", "Ukraine Energy", "Uzbekistan IFG", "Ventana LLC", "VietNam Sanyo", "Vietnam BMF", "Vietnam RM", "Vietnam SATO", "Vietnam TFV", "Vietnam-Goldbell"];
+    const FAILURE_PARTS = ["AC input cable", "Antenna", "BMS", "BMS control wiring harness", "Battery pack", "Bluetooth device", "Bolt&nut", "Breaker", "Buzzer", "CAN PIN", "CAN board", "CCS volt wires", "Cell bus bar", "Cell module", "Cell module installation", "Charge CAN cable", "Charge cable/connector", "Charge connector type", "Charger", "Charger auxiliary power", "Charger control board", "Charger module", "Charger module comm cable", "Comm connector", "Contactor", "Current calibration", "DC-DC", "DTU", "DTU cable", "Design", "Discharge cable/connector", "Discharge connector type", "Display", "Display bracket", "Display cable", "Display type", "EMI filter", "External LED board", "FCTP module", "Fan", "Firmware", "Fuse", "Grease", "Hall", "Handle", "IP rating", "Industry socket type", "Internal LED board", "Inverter", "Inverter compatibility", "LCD", "Lead acide simulator", "Logistics issue", "Nameplate", "Not quality issue", "Order", "Others", "Over warranty", "Over-discharged", "Over-torque", "PBC connector", "Painting issue", "Part mixture", "Power cable", "Power grid issue", "QR code", "Repair cover", "Repeat", "SIM card", "Sealing", "Self-discharge", "Self-lock relay", "Shunt", "Shunt wire", "Sticker", "Sub-BMS", "Surge protection device", "Switch", "Switch wires", "Temp sensor wires", "Tray", "Volt and temp wires", "Voltage wires", "cells unbalance", "inquire/consult"];
+    const FAILURE_TYPES = ["AC input connector melt", "AC input error", "ADY Error code", "APL Error code", "Abnormal current", "Auto-restart", "Auto-turn off", "BMS BOOT", "BMS fault", "Batt reverse", "Battery not discharge when grid is off", "Battery voltage higher than truck", "Bluetooth APP SOC 0%", "Bluetooth APP data incorrect", "Bolt&nut", "Breaker broken", "Can't insert SIM", "Can't sleep", "Can't turn off", "Can't turn on", "Capacity not full", "Cell low voltage", "Cell voltage very high/low", "Change APN", "Change alarm and protection setting", "Change charge parameters", "Change charge protocol", "Change discharge protocol", "Change sleep setting", "Charge cable loose", "Charge connector melt", "Charge protocol issue", "Compatible-Inverter", "Connector loose", "Connector missed or wrong", "Current not correct", "DTU offline", "Damaged by assembly", "Damaged on site", "Delivery damage or lost", "Discharge Mos auto off", "Discharge protocol issue", "Display bracket loose", "Display crack", "Display indication error", "Display not on", "Display on but no data", "Display touch issue", "External LED flashes", "External LED not on", "Fan fault", "Fan not running", "Feedback over current", "Handle issue", "Heat temp. difference", "High temperature", "IPC", "Insulation error", "Internal LED not on", "Inverter Error", "LED flash", "Lead acid simulator output not correct", "Low SOC", "Low Temperature", "Low output voltage", "Modify 48V DC-DC", "Modify charge communication", "Modify charge port", "Modify discharge communication", "Modify display type", "Modify lead acid simulator", "Modify low SOC cut off switch", "Modify others", "Modify tray", "Module issue", "Module-B not under control", "Nameplate data error", "No beep", "No charge communication", "No discharge communication", "No heat", "No output voltage", "Noisy", "Not charge", "Not real relay fault", "Offline", "Order requirements issue", "Others", "Over current", "Over discharge", "Over voltage", "PBC melt", "Painting issue", "Part missing delivery", "Part missing install", "Part model incorrect", "Power cable loose", "Precharge failure", "QR code issue", "REMA connection hard", "REMA spark", "Recharge after full", "Relay fault", "Request ok but not charge", "Rust", "SOC not correct", "SOH not correct", "Short circuit", "Smoke/Overheating", "Stop charging but not full", "Surge protection device issue", "Temperature difference", "Temperature open wire", "Tray crack", "Tray dimension issue", "Tray welding loose", "UVP", "Unknow problem", "Volt&Temp open wire", "Voltage Difference", "Voltage open wire", "Water in", "battery bulging", "charge current low", "charging doesn't stop", "iBMS software connection issue", "label issue", "parallel connection issue"];
+
+    document.getElementById('dlCustomers').innerHTML = CUSTOMERS.map(c => `<option value="${c}">`).join('');
+    document.getElementById('fProductType').innerHTML = PRODUCT_TYPES.map(p => `<option value="${p}" ${p==='EKT Forklift battery'?'selected':''}>${p}</option>`).join('');
+    document.getElementById('fFailurePart').innerHTML = '<option value="">-- Chọn --</option>' + FAILURE_PARTS.map(p => `<option value="${p}">${p}</option>`).join('');
+    document.getElementById('fFailureType').innerHTML = '<option value="">-- Chọn --</option>' + FAILURE_TYPES.map(t => `<option value="${t}">${t}</option>`).join('');
+
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('fFeedbackDate').value = today;
+    document.getElementById('fSolutionDate').value = today;
+
+    const apiInputEl = document.getElementById('driveApiUrl');
+    const savedUrl = localStorage.getItem(API_KEY_STORAGE);
+    apiInputEl.value = (savedUrl && savedUrl.trim()) || DEFAULT_DRIVE_URL;
+
+    let sessionPinValue = sessionStorage.getItem(PIN_SESSION_KEY) || '';
+    let currentEvidenceFiles = [];
+    let weeklyCases = [];
+
+    function saveApiUrl() {
+      const url = apiInputEl.value.trim() || DEFAULT_DRIVE_URL;
+      apiInputEl.value = url;
+      localStorage.setItem(API_KEY_STORAGE, url);
+      document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã lưu URL Drive</span>`;
+    }
+
+    function getApiUrl() {
+      return (apiInputEl.value || '').trim() || (localStorage.getItem(API_KEY_STORAGE) || '').trim() || DEFAULT_DRIVE_URL;
+    }
+
+    async function submitPin() {
+      const pin = document.getElementById('pinInput').value.trim();
+      const errEl = document.getElementById('pinError');
+      errEl.classList.add('hidden');
+      if (!/^\d{4,8}$/.test(pin)) {
+        errEl.textContent = 'Mã PIN phải gồm 4–8 chữ số.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      sessionPinValue = pin;
+      const ok = await loadCasesFromDrive(false, true);
+      if (ok) {
+        sessionStorage.setItem(PIN_SESSION_KEY, pin);
+        document.getElementById('pinLockScreen').classList.add('hidden');
+        document.getElementById('pinInput').value = '';
+      } else {
+        sessionPinValue = '';
+        sessionStorage.removeItem(PIN_SESSION_KEY);
+        errEl.textContent = 'Sai mã PIN hoặc không kết nối được Drive.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function lockApp() {
+      sessionPinValue = '';
+      sessionStorage.removeItem(PIN_SESSION_KEY);
+      document.getElementById('pinLockScreen').classList.remove('hidden');
+    }
+
+    async function parseAppsScriptResponse(res) {
+      const text = await res.text();
+      let data = null;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error(`Phản hồi không phải JSON (HTTP ${res.status}). Kiểm tra quyền Deploy Web App (Anyone).`);
+      }
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function calcWorkingHours() {
+      const chg = parseFloat(document.getElementById('fChgHours').value) || 0;
+      const dchg = parseFloat(document.getElementById('fDchgHours').value) || 0;
+      if (chg > 0 || dchg > 0) document.getElementById('fWorkingHours').value = (chg + dchg).toFixed(1);
+    }
+
+    function importFromDiagnosticApp() {
+      const raw = localStorage.getItem('eikto_bms_latest_summary');
+      if (!raw) return alert('Chưa có dữ liệu từ BMS v6 trên trình duyệt này.');
+      const d = JSON.parse(raw);
+      document.getElementById('fBmsHwid').value = d.hwid || '';
+      document.getElementById('fBmsFwid').value = d.fwid || '';
+      document.getElementById('fBmsBurnId').value = d.burnId || '';
+      if (d.totalChgHours) document.getElementById('fChgHours').value = d.totalChgHours;
+      if (d.totalDchgHours) document.getElementById('fDchgHours').value = d.totalDchgHours;
+      if (d.totalWorkHours) document.getElementById('fWorkingHours').value = d.totalWorkHours;
+      document.getElementById('fSohCycles').value = `${d.sohVal ?? '--'}% / ${d.cycles ?? '--'}`;
+      document.getElementById('linkStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã liên kết ${d.fileName}</span>`;
+    }
+
+    function readDirectBmsFile(input) {
+      const file = input.files[0];
+      if (!file) return;
+      currentEvidenceFiles.push(file);
+      renderEvidencePreview();
+      document.getElementById('linkStatus').textContent = `Đã đính kèm ${file.name}`;
+    }
+
+    function handleEvidenceFiles(input) {
+      Array.from(input.files).forEach(f => currentEvidenceFiles.push(f));
+      renderEvidencePreview();
+      input.value = '';
+    }
+
+    function removeEvidence(idx) {
+      currentEvidenceFiles.splice(idx, 1);
+      renderEvidencePreview();
+    }
+
+    function renderEvidencePreview() {
+      const box = document.getElementById('evidencePreview');
+      box.innerHTML = currentEvidenceFiles.map((f, idx) => {
+        const isImg = f.type.startsWith('image/');
+        const url = isImg ? URL.createObjectURL(f) : '';
+        return `
+          <div class="relative bg-white border border-slate-200 rounded-lg p-2 text-center">
+            <button onclick="removeEvidence(${idx})" class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-rose-600 text-white text-xs font-bold">&times;</button>
+            ${isImg ? `<img src="${url}" class="w-full h-20 object-cover rounded mb-1" />` : `<div class="h-20 rounded bg-slate-100 flex items-center justify-center text-2xl mb-1">&#128196;</div>`}
+            <span class="text-[10px] truncate block">${f.name}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function saveCaseAndSync() {
+      if (!sessionPinValue) return lockApp();
+      const customer = document.getElementById('fCustomer').value.trim();
+      const serialNo = document.getElementById('fSerialNo').value.trim();
+      if (!customer || !serialNo) return alert('Nhập Khách hàng và Serial No.');
+
+      const weekFolder = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
+      const caseData = {
+        id: `${customer}__${serialNo}`,
+        weekFolder,
+        engineer: document.getElementById('fEngineer').value.trim(),
+        serviceNo: document.getElementById('fServiceNo').value.trim(),
+        feedbackDate: document.getElementById('fFeedbackDate').value,
+        customer,
+        serialNo,
+        model: document.getElementById('fModel').value.trim(),
+        productType: document.getElementById('fProductType').value,
+        prodDate: document.getElementById('fProdDate').value,
+        bmsHwid: document.getElementById('fBmsHwid').value.trim(),
+        bmsFwid: document.getElementById('fBmsFwid').value.trim(),
+        bmsBurnId: document.getElementById('fBmsBurnId').value.trim(),
+        chgHours: document.getElementById('fChgHours').value,
+        dchgHours: document.getElementById('fDchgHours').value,
+        workingHours: document.getElementById('fWorkingHours').value,
+        sohCycles: document.getElementById('fSohCycles').value,
+        failureDesc: document.getElementById('fFailureDesc').value.trim(),
+        troubleshooting: document.getElementById('fTroubleshooting').value.trim(),
+        action: document.getElementById('fAction').value.trim(),
+        failurePart: document.getElementById('fFailurePart').value,
+        failureType: document.getElementById('fFailureType').value,
+        status: document.getElementById('fStatus').value,
+        solutionDate: document.getElementById('fSolutionDate').value
+      };
+
+      const apiUrl = getApiUrl();
+      const btn = document.getElementById('btnSaveCase');
+      btn.disabled = true;
+      btn.textContent = 'Đang tải ảnh lên Drive...';
+
+      try {
+        const filesPayload = [];
+        for (const f of currentEvidenceFiles) {
+          filesPayload.push({
+            name: f.name,
+            mimeType: f.type || 'application/octet-stream',
+            base64: await fileToBase64(f)
+          });
+        }
+
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'upsert_case', pin: sessionPinValue, weekFolder, caseData, files: filesPayload })
+        });
+        await parseAppsScriptResponse(res);
+
+        await loadCasesFromDrive(true);
+        resetForm(true);
+        alert('Đã lưu case & ảnh lên Google Drive thành công!');
+      } catch (err) {
+        alert('Lỗi đồng bộ Drive: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '&#9729; Lưu Case &amp; Đẩy Lên Drive';
+      }
+    }
+
+async function loadCasesFromDrive(silent = false, throwOnError = false) {
+  if (!sessionPinValue) return false;
+  const apiUrl = getApiUrl();
+  const weekFolder = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
+  document.getElementById('syncStatus').textContent = 'Đang tải từ Drive...';
+  try {
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'list',
+        pin: sessionPinValue,
+        weekFolder: weekFolder
+      })
+    });
+    const data = await parseAppsScriptResponse(res);
+    weeklyCases = data.cases || [];
+    renderQueue();
+    document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã đồng bộ ${weeklyCases.length} case</span>`;
+    return true;
+  } catch (err) {
+    document.getElementById('syncStatus').innerHTML = `<span class="text-rose-600">Lỗi tải Drive</span>`;
+    if (!silent && !throwOnError) alert('Lỗi tải danh sách từ Drive: ' + err.message);
+    return false;
+  }
+}
+
+    function openCaseModal(idx) {
+      const c = weeklyCases[idx];
+      if (!c) return;
+      document.getElementById('modalTitle').textContent = `${c.customer} / ${c.serialNo}`;
+      const imgs = (c.filesMeta || []).map(f =>
+        f.mimeType && f.mimeType.startsWith('image/')
+          ? `<a href="${f.openUrl}" target="_blank" class="block border rounded-lg overflow-hidden"><img src="${f.viewUrl}" class="w-full h-40 object-cover" /><div class="p-1.5 text-[11px] truncate">${f.name}</div></a>`
+          : `<a href="${f.openUrl}" target="_blank" class="p-3 border rounded-lg bg-slate-50 font-semibold text-sky-700 truncate">${f.name}</a>`
+      ).join('');
+      document.getElementById('modalBody').innerHTML = `
+        <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg">
+          <div><b>Service No:</b> ${c.serviceNo || '--'}</div>
+          <div><b>Trạng thái:</b> ${c.status || '--'}</div>
+          <div><b>Model:</b> ${c.model || '--'}</div>
+          <div><b>Working Hours:</b> ${c.workingHours || '--'}h</div>
+          <div class="col-span-2 mono"><b>HWID:</b> ${c.bmsHwid || '--'}</div>
+        </div>
+        <div><b>Mô tả lỗi:</b> ${c.failureDesc || '--'}</div>
+        <div><b>Kiểm tra:</b> ${c.troubleshooting || '--'}</div>
+        <div><b>Giải pháp:</b> ${c.action || '--'}</div>
+        ${c.folderUrl ? `<a href="${c.folderUrl}" target="_blank" class="inline-block text-sky-700 underline font-semibold">Mở thư mục trên Google Drive &rarr;</a>` : ''}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">${imgs || '<span class="text-slate-400">Không có ảnh đính kèm.</span>'}</div>
+      `;
+      document.getElementById('caseModal').classList.remove('hidden');
+      document.getElementById('caseModal').classList.add('flex');
+    }
+
+    function closeModal(e) {
+      if (e.target.id === 'caseModal') e.target.classList.add('hidden');
+    }
+
+    function renderQueue() {
+      document.getElementById('queueCount').textContent = weeklyCases.length;
+      const box = document.getElementById('queueList');
+      if (!weeklyCases.length) {
+        box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border border-dashed rounded-lg">Chưa có case nào trong tuần này.</div>`;
+        return;
+      }
+      box.innerHTML = weeklyCases.map((c, idx) => `
+        <div onclick="openCaseModal(${idx})" class="cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50/60">
+          <div class="text-xs font-bold text-slate-900 truncate">${c.customer} / <span class="mono text-sky-700">${c.serialNo}</span></div>
+          <div class="text-[11px] text-slate-600">Ảnh/file: <b>${(c.filesMeta || []).length}</b> | Trạng thái: ${c.status || '--'}</div>
+        </div>
+      `).join('');
+    }
+
+    function resetForm(keepMeta = false) {
+      if (!keepMeta) document.getElementById('fCustomer').value = '';
+      ['fSerialNo','fModel','fBmsHwid','fBmsFwid','fBmsBurnId','fChgHours','fDchgHours','fWorkingHours','fSohCycles','fFailureDesc','fTroubleshooting','fAction'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      currentEvidenceFiles = [];
+      renderEvidencePreview();
+    }
+
+    function buildStyledWorkbookBuffer() {
+      const excelRows = weeklyCases.map(c => ({
+        '工程师': c.engineer,
+        '反馈时间\n Feedback date': c.feedbackDate,
+        '工单编号\n Service No': c.serviceNo,
+        '客户\nCustomer': c.customer,
+        '铭牌编号SerialNo.': c.serialNo,
+        '规格\nModel': c.model,
+        'Product type\n产品类型': c.productType,
+        '生产日期\nProduction date': c.prodDate,
+        'Working Hours': c.workingHours,
+        'Total Charge Hours': c.chgHours,
+        'Total Discharge Hours': c.dchgHours,
+        'BMS HWID': c.bmsHwid,
+        'BMS FWID': c.bmsFwid,
+        '故障描述 Failure description': c.failureDesc,
+        '分析排查过程\nTrouble shooting': c.troubleshooting,
+        '解决方案 Action': c.action,
+        'Failure reason part': c.failurePart,
+        'Failure type': c.failureType,
+        'Solution date': c.solutionDate,
+        '状态 Status': c.status
+      }));
+
+      const ws = XLSX.utils.json_to_sheet(excelRows);
+      ws['!cols'] = [
+        { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 18 },
+        { wch: 14 }, { wch: 20 }, { wch: 15 }, { wch: 14 }, { wch: 16 },
+        { wch: 18 }, { wch: 34 }, { wch: 16 }, { wch: 28 }, { wch: 36 },
+        { wch: 28 }, { wch: 22 }, { wch: 22 }, { wch: 14 }, { wch: 12 }
+      ];
+      ws['!rows'] = [{ hpt: 38 }, ...weeklyCases.map(() => ({ hpt: 28 }))];
+
+      const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:T1');
+      const border = {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      };
+      for (let R = range.s.r; R <= range.e.r; R++) {
+        for (let C = range.s.c; C <= range.e.c; C++) {
+          const addr = XLSX.utils.encode_cell({ r: R, c: C });
+          if (!ws[addr]) continue;
+          ws[addr].s = R === 0
+            ? { font: { bold: true, color: { rgb: 'FFFFFF' }, sz: 10 }, fill: { fgColor: { rgb: '1E3A5F' } }, alignment: { horizontal: 'center', vertical: 'center', wrapText: true }, border }
+            : { font: { color: { rgb: '0F172A' }, sz: 10 }, fill: { fgColor: { rgb: R % 2 === 0 ? 'F8FAFC' : 'FFFFFF' } }, alignment: { vertical: 'center', wrapText: true }, border };
+        }
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '售后记录');
+      return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    }
+
+    async function uploadExcelToDrive() {
+      if (!sessionPinValue) return lockApp();
+      if (!weeklyCases.length) return alert('Chưa có case nào.');
+      const apiUrl = getApiUrl();
+      const week = (document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report').replace(/[\\/:*?"<>|]/g, '_');
+      const buf = new Uint8Array(buildStyledWorkbookBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'upload_excel', pin: sessionPinValue, weekFolder: week, fileName: `Service_List_${week}.xlsx`, excelBase64: btoa(bin) })
+        });
+        await parseAppsScriptResponse(res);
+        alert('Đã cập nhật file Excel lên Drive!');
+      } catch (err) {
+        alert('Lỗi cập nhật Excel: ' + err.message);
+      }
+    }
+
+    async function exportWeeklyZip() {
+      if (!weeklyCases.length) return alert('Chưa có case nào.');
+      const zip = new JSZip();
+      const week = (document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report').replace(/[\\/:*?"<>|]/g, '_');
+      const root = zip.folder(week);
+      root.file(`Service_List_${week}.xlsx`, buildStyledWorkbookBuffer());
+      for (const c of weeklyCases) {
+        const folder = root.folder(c.customer.replace(/[\\/:*?"<>|]/g, '_')).folder((c.model ? `${c.serialNo} ${c.model}` : c.serialNo).replace(/[\\/:*?"<>|]/g, '_'));
+        folder.file(`Report_${c.serialNo}.txt`, JSON.stringify(c, null, 2));
+      }
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${week}.zip`;
+      a.click();
+    }
+
+    renderQueue();
+    if (sessionPinValue) {
+      loadCasesFromDrive(true, true).then(ok => {
+        if (ok) document.getElementById('pinLockScreen').classList.add('hidden');
+      });
+    }
+  </script>
+</body>
+</html>
