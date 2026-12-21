@@ -1597,6 +1597,10 @@
         }
       });
     }
+    // Tự động xóa dữ liệu BMS tạm khi tắt tab/đóng trang v6
+  window.addEventListener('beforeunload', () => {
+  localStorage.removeItem('eikto_bms_latest_summary');
+});
   </script>
 </body>
 </html>
