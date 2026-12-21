@@ -488,7 +488,8 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
     });
     const data = await parseAppsScriptResponse(res);
     weeklyCases = data.cases || [];
-    ;
+    renderQueue();
+    
     document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã đồng bộ ${weeklyCases.length} case</span>`;
     return true;
   } catch (err) {
