@@ -230,9 +230,9 @@
 
           <div id="queueList" class="space-y-2.5 max-h-[420px] overflow-y-auto mb-4"></div>
 
-          <button onclick="uploadExcelToDrive()" class="w-full py-2.5 mb-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs shadow">
-            &#9729; Cập Nhật File Excel Kẻ Ô Lên Drive
-          </button>
+          <button id="btnUploadExcel" onclick="uploadExcelToDrive()" class="w-full py-2.5 mb-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs shadow">
+          &#9729; Cập Nhật File Excel Kẻ Ô Lên Drive
+        </button>
           <button onclick="exportWeeklyZip()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
             &#128230; Xuất File ZIP Báo Cáo Tuần (.zip)
           </button>
@@ -641,27 +641,32 @@ function buildStyledWorkbookBuffer() {
       return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     }
 
-    async function uploadExcelToDrive() {
-      if (!sessionPinValue) return lockApp();
-      if (!weeklyCases.length) return alert('Chưa có case nào.');
-      const apiUrl = getApiUrl();
-      const week = (document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report').replace(/[\\/:*?"<>|]/g, '_');
-      const buf = new Uint8Array(buildStyledWorkbookBuffer());
-      let bin = '';
-      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-      try {
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          redirect: 'follow',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'upload_excel', pin: sessionPinValue, weekFolder: week, fileName: `Service_List_${week}.xlsx`, excelBase64: btoa(bin) })
-        });
-        await parseAppsScriptResponse(res);
-        alert('Đã cập nhật file Excel lên Drive!');
-      } catch (err) {
-        alert('Lỗi cập nhật Excel: ' + err.message);
-      }
+async function uploadExcelToDrive() {
+  const btn = document.getElementById('btnUploadExcel');
+  const oldText = btn ? btn.innerHTML : '';
+
+  // 1. Đổi chữ sang đang cập nhật và khóa nút
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '&#9203; Đang cập nhật lên Drive...';
+    btn.classList.add('opacity-60', 'cursor-not-allowed');
+  }
+
+  try {
+    // --- GIỮ NGUYÊN TOÀN BỘ CODE CŨ CỦA BẠN Ở ĐÂY ---
+    
+  } catch (err) {
+    console.error(err);
+    alert('Lỗi khi cập nhật: ' + err.message);
+  } finally {
+    // 2. Xong việc (hoặc lỗi) thì trả lại nút như cũ
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = oldText;
+      btn.classList.remove('opacity-60', 'cursor-not-allowed');
     }
+  }
+}
 
 async function exportWeeklyZip() {
       if (!sessionPinValue) return lockApp();
@@ -721,7 +726,11 @@ async function exportWeeklyZip() {
   const now = new Date();
   const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
   const ordinals = ["First","Second","Third","Fourth","Fifth"];
-  const weekIdx = Math.min(Math.floor((now.getDate() - 1) / 7), 4);
+
+  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+    // Quy đổi Thứ 2 = 0, ..., Chủ nhật = 6
+  const offset = (firstDay.getDay() + 6) % 7; 
+  const weekIdx = Math.min(Math.floor((now.getDate() + offset - 1) / 7), 4);
   return `${ordinals[weekIdx]} week of ${months[now.getMonth()]}`;
 }
 document.getElementById('fWeekFolder').value = getCurrentWeekFolderName();
