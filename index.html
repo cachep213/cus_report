@@ -296,6 +296,7 @@
     let sessionPinValue = sessionStorage.getItem(PIN_SESSION_KEY) || '';
     let currentEvidenceFiles = [];
     let monthlyCases = [];
+    let remoteExcelSync = null;
 async function exportWeeklyZip(e) {
   if (!sessionPinValue) return lockApp();
 
@@ -618,6 +619,12 @@ async function exportWeeklyZip(e) {
         });
         const data = await parseAppsScriptResponse(res);
         monthlyCases = data.cases || [];
+        remoteExcelSync = data.excelSync || null;
+        if (remoteExcelSync) {
+          localStorage.setItem(getMonthKey(), JSON.stringify(remoteExcelSync));
+        } else {
+          localStorage.removeItem(getMonthKey());
+        }
         renderQueue();
         document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã đồng bộ ${monthlyCases.length} case (${monthFolder})</span>`;
         return true;
@@ -875,6 +882,10 @@ async function exportWeeklyZip(e) {
         const buffer = buildStyledWorkbookBuffer();
         const base64 = arrayBufferToBase64(buffer);
 
+        const caseSigs = {};
+        monthlyCases.forEach(c => { caseSigs[c.id] = getCaseSignature(c); });
+        const syncTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN');
+        
         const res = await fetch(apiUrl, {
           method: 'POST',
           redirect: 'follow',
@@ -884,7 +895,9 @@ async function exportWeeklyZip(e) {
             pin: sessionPinValue,
             monthFolder,
             fileName,
-            base64
+            base64,
+            caseSigs,
+            syncTime
           })
         });
         await parseAppsScriptResponse(res);
