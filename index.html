@@ -43,8 +43,8 @@
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shadow">SR</div>
         <div>
-          <h1 class="text-base sm:text-lg font-bold tracking-tight">EIKTO Service Report (Drive Sync)</h1>
-          <p class="text-xs text-slate-400">Xem lại case &amp; ảnh đa thiết bị qua Google Drive | Excel kẻ ô &amp; tô màu</p>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight">EIKTO Service Report (Tháng &rarr; Tuần &rarr; Drive Sync)</h1>
+          <p class="text-xs text-slate-400">Tự tạo thư mục &amp; Excel theo tháng | Đồng bộ xóa tự động từ Drive</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -52,8 +52,8 @@
           &#128279; Lấy từ BMS v6
         </button>
         <a href="bms_v6.html" target="_blank" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-lg text-xs font-semibold">
-        &#128202; Mở BMS v6
-      </a>
+          &#128202; Mở BMS v6
+        </a>
         <label class="cursor-pointer bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-semibold mb-0">
           &#128194; Nạp Excel BMS
           <input type="file" id="directBmsInput" accept=".xlsx,.xls" class="hidden" onchange="readDirectBmsFile(this)" />
@@ -72,7 +72,7 @@
     <!-- Drive Config Bar -->
     <div class="card p-4 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
       <div class="flex-grow">
-        <label>Google Apps Script Web App URL (dùng chung cho mọi điện thoại / máy tính)</label>
+        <label>Google Apps Script Web App URL</label>
         <input
           id="driveApiUrl"
           class="inp mono text-xs"
@@ -95,8 +95,12 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label>Tên thư mục tuần (Level 1)</label>
-              <input id="fWeekFolder" class="inp" onchange="loadCasesFromDrive(true)" />
+              <label>Thư mục Tháng (Level 1 - Chứa Excel tháng)</label>
+              <input id="fMonthFolder" class="inp font-semibold text-sky-900" onchange="loadCasesFromDrive(true)" />
+            </div>
+            <div>
+              <label>Thư mục Tuần (Level 2)</label>
+              <input id="fWeekFolder" class="inp" onchange="renderQueue()" />
             </div>
             <div>
               <label>Kỹ sư (Engineer)</label>
@@ -111,7 +115,7 @@
               <input id="fFeedbackDate" type="date" class="inp" />
             </div>
             <div>
-              <label>Khách hàng (Level 2)</label>
+              <label>Khách hàng (Level 3)</label>
               <input id="fCustomer" list="dlCustomers" class="inp" value="Vietnam SATO" />
               <datalist id="dlCustomers"></datalist>
             </div>
@@ -120,7 +124,7 @@
               <select id="fProductType" class="inp"></select>
             </div>
             <div>
-              <label>Serial No. (Level 3)</label>
+              <label>Serial No. (Level 4)</label>
               <input id="fSerialNo" class="inp mono font-semibold" placeholder="vd: 873G1V01064" />
             </div>
             <div>
@@ -206,7 +210,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div>
                 <h3 class="text-sm font-bold text-slate-800">2. Đính Kèm Hình Ảnh / Log BMS</h3>
-                <p class="text-xs text-slate-500">Khi lưu sẽ tải thẳng lên thư mục Serial No. trên Google Drive.</p>
+                <p class="text-xs text-slate-500">Lưu vào: <span class="mono">Tháng / Tuần / Khách hàng / Serial No.</span></p>
               </div>
               <label class="cursor-pointer bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-xs font-semibold shadow mb-0">
                 &#128247; Chọn Ảnh / File
@@ -228,19 +232,23 @@
       <!-- Right col -->
       <div class="space-y-5">
         <div class="card p-5 sticky top-20">
-          <h2 class="text-base font-bold text-slate-900 mb-1">3. Case Trong Tuần (<span id="queueCount">0</span>)</h2>
-          <p class="text-xs text-slate-500 mb-4">Bấm vào case để xem lại chi tiết &amp; hình ảnh trên Drive.</p>
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-base font-bold text-slate-900">3. Case Trong Tháng (<span id="queueCount">0</span>)</h2>
+            <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 mb-0 cursor-pointer">
+              <input type="checkbox" id="chkOnlyCurrentWeek" onchange="renderQueue()" /> Chỉ tuần này
+            </label>
+          </div>
+          <p class="text-xs text-slate-500 mb-3">Tất cả case trong tháng được gộp chung vào 1 file Excel tại thư mục tháng.</p>
 
           <div id="queueList" class="space-y-2.5 max-h-[420px] overflow-y-auto mb-4"></div>
           <div id="excelSyncStatus" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">
-            Chưa cập nhật file Excel tuần này lên Drive.
+            Chưa cập nhật file Excel tháng này lên Drive.
           </div>
           <button id="btnUploadExcel" onclick="uploadExcelToDrive()" class="w-full py-2.5 mb-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs shadow">
-          &#9729; Cập Nhật File Excel Kẻ Ô Lên Drive
-        </button>
-          
-          <button onclick="exportWeeklyZip()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
-            &#128230; Xuất File ZIP Báo Cáo Tuần (.zip)
+            &#9729; Cập Nhật File Excel Tháng Lên Drive
+          </button>
+          <button onclick="exportMonthlyZip(event)" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
+            &#128230; Xuất ZIP Tháng (.zip)
           </button>
         </div>
       </div>
@@ -259,9 +267,10 @@
   </div>
 
   <script>
-    const DEFAULT_DRIVE_URL = '';
+    const DEFAULT_DRIVE_URL = 'https://script.google.com/macros/s/AKfycbxL0zahbqe8-d8EIZgKMxC337xg9t_oAzwGhFnkuJ8VPDT-57pYHA6hSnL7DFQApPZ_/exec';
     const API_KEY_STORAGE = 'eikto_drive_webapp_url';
     const PIN_SESSION_KEY = 'eikto_pin_session_v1';
+    const EXCEL_SYNC_KEY = 'eikto_excel_month_sync_v2';
 
     const PRODUCT_TYPES = ["ADY charger", "APL charger", "Brazil battery", "Douch charger", "EFFIC charger", "EKT Forklift battery", "EP", "ES old battery", "ES2024 battery", "GF battery", "HD battery", "Inverter", "Italy battery", "MS old battery", "MS2024 battery", "NL", "SN charger", "SPE charger", "SW charger", "Turkey X-battery", "Turkey battery", "益佳通内销出口", "益佳通模组"];
     const CUSTOMERS = ["Aliman-KSA", "Argentina SECCO", "Argentina Toyota", "Australia EKT", "Australia Fastcharge", "Bangladesh Mark", "Brazil ABC", "Brazil Armac", "Brazil Car Station", "Brazil Carmak", "Brazil EJR", "Brazil HPK", "Brazil JH", "Brazil KION", "Brazil NCA", "Brazil POWERTRAC", "Brazil Paletrans", "Brazil Pontes", "Brazil Rental", "Brazil Retrak", "Brazil SAFE", "Brazil SDO", "Brazil Santos", "Brazil TERMOV", "Brazil Toyota", "Brazil Transpiratininga", "Brazil Transportech", "Brazil Unipac", "Brazil Vamos", "Brazil Vertic", "Chile Multitecnica", "Chile Tattersall", "Colombia Tronex", "Columbia SEER/Silog", "Costa Rica CMS", "Czech Yale", "Dahbashi-KSA", "Dahbashi-UAE", "EKT Brazil", "EKT Europe", "EKT USA", "GRUMA Nutzfahrzeuge GmbH", "Germania Dimos", "Germany Industry Auto", "HK Gingerman", "HK Haishi", "HK Mforce", "Indonesia  ULTI", "Indonesia A&T", "Indonesia AS", "Indonesia Berca", "Indonesia DSL", "Indonesia EKT", "Indonesia KASANA", "Indonesia KIANIS", "Indonesia KMS", "Indonesia Krisbow", "Indonesia Padamas", "Indonesia SPP", "Indonesia Traknus", "Indonesia Xilin", "Indonesia kobexindo", "Israel Eagle", "Israel Equipment", "Israel Talron", "Italy Entreposto", "Italy Eurocarrelli", "Italy Futura", "Italy Genkinger", "Italy HPK", "Italy Lauri", "Italy RCM", "Italy Rime", "Italy Sates", "Italy TRECAR", "Italy Tranai", "Italy Unicar", "Japan Sanyo", "Jordan Space", "Kazakhstan Lifttruck", "Kuwait Stack Group", "Lithuania", "Malaysia EH", "Malaysia LETS", "Malaysia YER", "Mexico AYR", "Mexico Prime", "Mexico Sunlift", "New Zealand Liftrucks", "Pakistan Abdul", "Pakistan Caterpillar", "Pakistan ESCS", "Pakistan KKPower", "Philippines GLC", "Poland Energy On", "Poland WDX", "Portugal EM", "Qatar AAmotors", "Romania EcoBat", "Romania SC", "Romania cemps", "Russia AST", "Russia EKT", "Russia ISTK", "Russia Liftruck", "Russia Supreme", "Russia Tashkent", "Russia Trakresurs", "Russia Yandex", "Saudi AI", "Saudi Arabia-AL AWEER", "Serbia Jovic Servis", "Singapore EHA", "Singapore EST", "Singapore UMW", "South Africa", "South Korea DAE", "Spain HPK", "Spain TOMI", "TN", "Taiwan NA", "Taiwan Power", "Taiwan Ta Yih", "Thailand BA", "Turkey-EKTAKU", "UAE SPAN", "UK HPK", "USA GCK", "USA Shipit", "USA Stryten", "USA Sunbelt", "USA Venom", "Ukraine Energy", "Uzbekistan IFG", "Ventana LLC", "VietNam Sanyo", "Vietnam BMF", "Vietnam RM", "Vietnam SATO", "Vietnam TFV", "Vietnam-Goldbell"];
@@ -283,7 +292,26 @@
 
     let sessionPinValue = sessionStorage.getItem(PIN_SESSION_KEY) || '';
     let currentEvidenceFiles = [];
-    let weeklyCases = [];
+    let monthlyCases = [];
+
+    function getCurrentMonthFolderName() {
+      const now = new Date();
+      const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      return `${months[now.getMonth()]} ${now.getFullYear()}`;
+    }
+
+    function getCurrentWeekFolderName() {
+      const now = new Date();
+      const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+      const ordinals = ["First","Second","Third","Fourth","Fifth"];
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+      const offset = (firstDay.getDay() + 6) % 7;
+      const weekIdx = Math.min(Math.floor((now.getDate() + offset - 1) / 7), 4);
+      return `${ordinals[weekIdx]} week of ${months[now.getMonth()]}`;
+    }
+
+    document.getElementById('fMonthFolder').value = getCurrentMonthFolderName();
+    document.getElementById('fWeekFolder').value = getCurrentWeekFolderName();
 
     function saveApiUrl() {
       const url = apiInputEl.value.trim() || DEFAULT_DRIVE_URL;
@@ -294,6 +322,28 @@
 
     function getApiUrl() {
       return (apiInputEl.value || '').trim() || (localStorage.getItem(API_KEY_STORAGE) || '').trim() || DEFAULT_DRIVE_URL;
+    }
+
+    function getMonthKey() {
+      const month = document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName();
+      return `${EXCEL_SYNC_KEY}_${month}`;
+    }
+
+    function getCaseSignature(c) {
+      return JSON.stringify([
+        c.id, c.weekFolder, c.serviceNo, c.customer, c.serialNo, c.model,
+        c.status, c.failureDesc, c.troubleshooting, c.action, c.workingHours, c.failurePart, c.failureType
+      ]);
+    }
+
+    function getSyncedCaseMap() {
+      const raw = localStorage.getItem(getMonthKey());
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw);
+      } catch (_) {
+        return null;
+      }
     }
 
     async function submitPin() {
@@ -331,7 +381,7 @@
       try {
         data = JSON.parse(text);
       } catch (_) {
-        throw new Error(`Phản hồi không phải JSON (HTTP ${res.status}). Kiểm tra quyền Deploy Web App (Anyone).`);
+        throw new Error(`Phản hồi không phải JSON (HTTP ${res.status}). Kiểm tra Deploy Web App (Anyone).`);
       }
       if (!res.ok || !data.ok) {
         throw new Error(data.error || `HTTP ${res.status}`);
@@ -408,9 +458,12 @@
       const serialNo = document.getElementById('fSerialNo').value.trim();
       if (!customer || !serialNo) return alert('Nhập Khách hàng và Serial No.');
 
-      const weekFolder = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
+      const monthFolder = document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName();
+      const weekFolder = document.getElementById('fWeekFolder').value.trim() || getCurrentWeekFolderName();
+
       const caseData = {
-        id: `${customer}__${serialNo}`,
+        id: `${monthFolder}__${weekFolder}__${customer}__${serialNo}`,
+        monthFolder,
         weekFolder,
         engineer: document.getElementById('fEngineer').value.trim(),
         serviceNo: document.getElementById('fServiceNo').value.trim(),
@@ -439,7 +492,7 @@
       const apiUrl = getApiUrl();
       const btn = document.getElementById('btnSaveCase');
       btn.disabled = true;
-      btn.textContent = 'Đang tải ảnh lên Drive...';
+      btn.textContent = 'Đang tải lên Drive...';
 
       try {
         const filesPayload = [];
@@ -455,13 +508,20 @@
           method: 'POST',
           redirect: 'follow',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'upsert_case', pin: sessionPinValue, weekFolder, caseData, files: filesPayload })
+          body: JSON.stringify({
+            action: 'upsert_case',
+            pin: sessionPinValue,
+            monthFolder,
+            weekFolder,
+            caseData,
+            files: filesPayload
+          })
         });
         await parseAppsScriptResponse(res);
 
         await loadCasesFromDrive(true);
         resetForm(true);
-        alert('Đã lưu case & ảnh lên Google Drive thành công!');
+        alert('Đã lưu case & ảnh lên Drive thành công! Nhớ bấm "Cập Nhật File Excel Tháng Lên Drive" để ghi vào báo cáo.');
       } catch (err) {
         alert('Lỗi đồng bộ Drive: ' + err.message);
       } finally {
@@ -470,37 +530,36 @@
       }
     }
 
-async function loadCasesFromDrive(silent = false, throwOnError = false) {
-  if (!sessionPinValue) return false;
-  const apiUrl = getApiUrl();
-  const weekFolder = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
-  document.getElementById('syncStatus').textContent = 'Đang tải từ Drive...';
-  try {
-    const res = await fetch(apiUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'list',
-        pin: sessionPinValue,
-        weekFolder: weekFolder
-      })
-    });
-    const data = await parseAppsScriptResponse(res);
-    weeklyCases = data.cases || [];
-    renderQueue();
-    
-    document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã đồng bộ ${weeklyCases.length} case</span>`;
-    return true;
-  } catch (err) {
-    document.getElementById('syncStatus').innerHTML = `<span class="text-rose-600">Lỗi tải Drive</span>`;
-    if (!silent && !throwOnError) alert('Lỗi tải danh sách từ Drive: ' + err.message);
-    return false;
-  }
-}
+    async function loadCasesFromDrive(silent = false, throwOnError = false) {
+      if (!sessionPinValue) return false;
+      const apiUrl = getApiUrl();
+      const monthFolder = document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName();
+      document.getElementById('syncStatus').textContent = 'Đang đồng bộ từ Drive...';
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'list',
+            pin: sessionPinValue,
+            monthFolder
+          })
+        });
+        const data = await parseAppsScriptResponse(res);
+        monthlyCases = data.cases || [];
+        renderQueue();
+        document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã đồng bộ ${monthlyCases.length} case (${monthFolder})</span>`;
+        return true;
+      } catch (err) {
+        document.getElementById('syncStatus').innerHTML = `<span class="text-rose-600">Lỗi tải Drive</span>`;
+        if (!silent && !throwOnError) alert('Lỗi tải danh sách từ Drive: ' + err.message);
+        return false;
+      }
+    }
 
     function openCaseModal(idx) {
-      const c = weeklyCases[idx];
+      const c = monthlyCases[idx];
       if (!c) return;
       document.getElementById('modalTitle').textContent = `${c.customer} / ${c.serialNo}`;
       const imgs = (c.filesMeta || []).map(f =>
@@ -510,6 +569,7 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
       ).join('');
       document.getElementById('modalBody').innerHTML = `
         <div class="grid grid-cols-2 gap-2 bg-slate-50 p-3 rounded-lg">
+          <div><b>Tháng / Tuần:</b> ${c.monthFolder || '--'} / ${c.weekFolder || '--'}</div>
           <div><b>Service No:</b> ${c.serviceNo || '--'}</div>
           <div><b>Trạng thái:</b> ${c.status || '--'}</div>
           <div><b>Model:</b> ${c.model || '--'}</div>
@@ -530,72 +590,87 @@ async function loadCasesFromDrive(silent = false, throwOnError = false) {
       if (e.target.id === 'caseModal') e.target.classList.add('hidden');
     }
 
-function renderQueue() {
-  const countEl = document.getElementById('queueCount');
-  const box = document.getElementById('queueList');
-  if (countEl) countEl.textContent = weeklyCases.length;
-  if (!box) return;
+    function renderQueue() {
+      const countEl = document.getElementById('queueCount');
+      const box = document.getElementById('queueList');
+      const onlyWeek = document.getElementById('chkOnlyCurrentWeek')?.checked;
+      const curWeek = document.getElementById('fWeekFolder').value.trim();
 
-  if (!weeklyCases.length) {
-    box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border border-dashed rounded-lg">Chưa có case nào trong tuần này.</div>`;
-    if (typeof updateExcelStatusUI === 'function') updateExcelStatusUI();
-    return;
-  }
+      const syncedInfo = getSyncedCaseMap();
+      const syncedMap = (syncedInfo && syncedInfo.caseSigs) ? syncedInfo.caseSigs : {};
 
-  box.innerHTML = weeklyCases.map((c, idx) => `
-    <div onclick="openCaseModal(${idx})" class="cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50/60">
-      <div class="flex items-center justify-between gap-2 mb-1">
-        <div class="text-xs font-bold text-slate-900 truncate">${c.customer || ''} / <span class="mono text-sky-700">${c.serialNo || ''}</span></div>
-        <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0">${c.serviceNo || 'Chưa có mã'}</span>
-      </div>
-      <div class="flex items-center justify-between gap-2">
-        <div class="text-[11px] text-slate-600">Ảnh/file: <b>${(c.filesMeta || []).length}</b> | Trạng thái: <b>${c.status || '--'}</b></div>
-        <button onclick="event.stopPropagation(); editCase(${idx})" class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold shrink-0">&#9998; Sửa</button>
-      </div>
-    </div>
-  `).join('');
+      const listWithIdx = monthlyCases
+        .map((c, idx) => ({ c, idx }))
+        .filter(item => !onlyWeek || item.c.weekFolder === curWeek);
 
-  if (typeof updateExcelStatusUI === 'function') updateExcelStatusUI();
-}
-function editCase(idx) {
-  const c = weeklyCases[idx];
-  if (!c) return;
+      if (countEl) countEl.textContent = listWithIdx.length;
+      if (!box) return;
 
-  // Đổ toàn bộ dữ liệu case ngược lại lên form
-  document.getElementById('fWeekFolder').value = c.weekFolder || document.getElementById('fWeekFolder').value;
-  document.getElementById('fEngineer').value = c.engineer || 'LONG';
-  document.getElementById('fServiceNo').value = c.serviceNo || '';
-  document.getElementById('fFeedbackDate').value = c.feedbackDate || today;
-  document.getElementById('fCustomer').value = c.customer || '';
-  document.getElementById('fProductType').value = c.productType || 'EKT Forklift battery';
-  document.getElementById('fSerialNo').value = c.serialNo || '';
-  document.getElementById('fModel').value = c.model || '';
-  document.getElementById('fProdDate').value = c.prodDate || '';
+      if (!listWithIdx.length) {
+        box.innerHTML = `<div class="text-center py-8 text-xs text-slate-400 border border-dashed rounded-lg">Chưa có case nào${onlyWeek ? ' trong tuần này' : ' trong tháng này'}.</div>`;
+        updateExcelStatusUI();
+        return;
+      }
 
-  document.getElementById('fBmsHwid').value = c.bmsHwid || '';
-  document.getElementById('fBmsFwid').value = c.bmsFwid || '';
-  document.getElementById('fBmsBurnId').value = c.bmsBurnId || '';
-  document.getElementById('fChgHours').value = c.chgHours || '';
-  document.getElementById('fDchgHours').value = c.dchgHours || '';
-  document.getElementById('fWorkingHours').value = c.workingHours || '';
-  document.getElementById('fSohCycles').value = c.sohCycles || '';
+      box.innerHTML = listWithIdx.map(({ c, idx }) => {
+        const isInExcel = syncedMap[c.id] === getCaseSignature(c);
+        const excelBadge = isInExcel
+          ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200">&#9989; Đã lưu Excel</span>`
+          : `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200">&#9888; Chưa lưu Excel</span>`;
 
-  document.getElementById('fFailureDesc').value = c.failureDesc || '';
-  document.getElementById('fTroubleshooting').value = c.troubleshooting || '';
-  document.getElementById('fAction').value = c.action || '';
-  document.getElementById('fFailurePart').value = c.failurePart || '';
-  document.getElementById('fFailureType').value = c.failureType || '';
-  document.getElementById('fStatus').value = c.status || 'Ongoing';
-  document.getElementById('fSolutionDate').value = c.solutionDate || today;
+        return `
+          <div onclick="openCaseModal(${idx})" class="cursor-pointer p-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50/60">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <div class="text-xs font-bold text-slate-900 truncate">${c.customer || ''} / <span class="mono text-sky-700">${c.serialNo || ''}</span></div>
+              <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 shrink-0">${c.serviceNo || 'Chưa mã'}</span>
+            </div>
+            <div class="text-[10px] text-slate-500 mb-1.5">${c.weekFolder || ''}</div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div class="flex items-center gap-1.5">
+                ${excelBadge}
+                <span class="text-[11px] text-slate-600">Ảnh: <b>${(c.filesMeta || []).length}</b></span>
+              </div>
+              <button onclick="event.stopPropagation(); editCase(${idx})" class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[10px] font-bold shrink-0">&#9998; Sửa</button>
+            </div>
+          </div>
+        `;
+      }).join('');
 
-  // Xóa danh sách ảnh mới chọn (ảnh cũ vẫn nằm trên Drive)
-  currentEvidenceFiles = [];
-  renderEvidencePreview();
+      updateExcelStatusUI();
+    }
 
-  // Hiện thông báo đang sửa & cuộn mượt lên đầu form
-  document.getElementById('linkStatus').innerHTML = `<span class="text-amber-700">&#9998; Đang sửa: ${c.customer} / ${c.serialNo}</span>`;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-}
+    function editCase(idx) {
+      const c = monthlyCases[idx];
+      if (!c) return;
+      document.getElementById('fMonthFolder').value = c.monthFolder || getCurrentMonthFolderName();
+      document.getElementById('fWeekFolder').value = c.weekFolder || getCurrentWeekFolderName();
+      document.getElementById('fEngineer').value = c.engineer || 'LONG';
+      document.getElementById('fServiceNo').value = c.serviceNo || '';
+      document.getElementById('fFeedbackDate').value = c.feedbackDate || today;
+      document.getElementById('fCustomer').value = c.customer || '';
+      document.getElementById('fProductType').value = c.productType || 'EKT Forklift battery';
+      document.getElementById('fSerialNo').value = c.serialNo || '';
+      document.getElementById('fModel').value = c.model || '';
+      document.getElementById('fProdDate').value = c.prodDate || '';
+      document.getElementById('fBmsHwid').value = c.bmsHwid || '';
+      document.getElementById('fBmsFwid').value = c.bmsFwid || '';
+      document.getElementById('fBmsBurnId').value = c.bmsBurnId || '';
+      document.getElementById('fChgHours').value = c.chgHours || '';
+      document.getElementById('fDchgHours').value = c.dchgHours || '';
+      document.getElementById('fWorkingHours').value = c.workingHours || '';
+      document.getElementById('fSohCycles').value = c.sohCycles || '';
+      document.getElementById('fFailureDesc').value = c.failureDesc || '';
+      document.getElementById('fTroubleshooting').value = c.troubleshooting || '';
+      document.getElementById('fAction').value = c.action || '';
+      document.getElementById('fFailurePart').value = c.failurePart || '';
+      document.getElementById('fFailureType').value = c.failureType || '';
+      document.getElementById('fStatus').value = c.status || 'Ongoing';
+      document.getElementById('fSolutionDate').value = c.solutionDate || today;
+      currentEvidenceFiles = [];
+      renderEvidencePreview();
+      document.getElementById('linkStatus').innerHTML = `<span class="text-amber-700">&#9998; Đang sửa: ${c.customer} / ${c.serialNo}</span>`;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
 
     function resetForm(keepMeta = false) {
       if (!keepMeta) document.getElementById('fCustomer').value = '';
@@ -606,8 +681,8 @@ function editCase(idx) {
       renderEvidencePreview();
     }
 
-function buildStyledWorkbookBuffer() {
-      const excelRows = weeklyCases.map(c => ({
+    function buildStyledWorkbookBuffer() {
+      const excelRows = monthlyCases.map(c => ({
         '工程师': c.engineer,
         '反馈时间\n Feedback date': c.feedbackDate,
         '工单编号\n Service No': c.serviceNo,
@@ -637,33 +712,13 @@ function buildStyledWorkbookBuffer() {
         { wch: 18 }, { wch: 34 }, { wch: 16 }, { wch: 36 }, { wch: 42 },
         { wch: 40 }, { wch: 22 }, { wch: 22 }, { wch: 16 }, { wch: 14 }
       ];
-      // Chiều cao hàng 1 giống file gốc (~55pt)
-      ws['!rows'] = [{ hpt: 55 }, ...weeklyCases.map(() => ({ hpt: 28 }))];
+      ws['!rows'] = [{ hpt: 55 }, ...monthlyCases.map(() => ({ hpt: 28 }))];
 
-      // Màu nền hàng tiêu đề theo đúng cột của file gốc December Service List.xlsx (chỉ số cột bắt đầu từ 0)
       const headerBgByCol = [
-        'FFFFFF', // 0: 工程师
-        'FFFF00', // 1: 反馈时间 Feedback date
-        'FFFFFF', // 2: 工单编号 Service No
-        'FFFF00', // 3: 客户 Customer
-        'FFFF00', // 4: 铭牌编号SerialNo.
-        'FFFF00', // 5: 规格 Model
-        'FFFF00', // 6: Product type
-        'FFFF00', // 7: 生产日期 Production date
-        'F8CBAD', // 8: Working Hours (cam nhạt)
-        'F8CBAD', // 9: Total Charge Hours
-        'F8CBAD', // 10: Total Discharge Hours
-        'FFFFFF', // 11: BMS HWID
-        'FFFFFF', // 12: BMS FWID
-        'FFFF00', // 13: 故障描述 Failure description
-        'FFFF00', // 14: 分析排查过程 Trouble shooting
-        'FFFF00', // 15: 解决方案 Action
-        'FFFF00', // 16: Failure reason part
-        'FFFF00', // 17: Failure type
-        'FFFF00', // 18: Solution date
-        'FFFFFF'  // 19: 状态 Status
+        'FFFFFF','FFFF00','FFFFFF','FFFF00','FFFF00','FFFF00','FFFF00','FFFF00',
+        'F8CBAD','F8CBAD','F8CBAD','FFFFFF','FFFFFF','FFFF00','FFFF00','FFFF00',
+        'FFFF00','FFFF00','FFFF00','FFFFFF'
       ];
-
       const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:T1');
       const border = {
         top: { style: 'thin', color: { rgb: '000000' } },
@@ -677,10 +732,9 @@ function buildStyledWorkbookBuffer() {
           const addr = XLSX.utils.encode_cell({ r: R, c: C });
           if (!ws[addr]) continue;
           if (R === 0) {
-            const bgColor = headerBgByCol[C] || 'FFFFFF';
             ws[addr].s = {
               font: { name: 'Microsoft YaHei', bold: true, color: { rgb: '000000' }, sz: 11 },
-              fill: { patternType: 'solid', fgColor: { rgb: bgColor } },
+              fill: { patternType: 'solid', fgColor: { rgb: headerBgByCol[C] || 'FFFFFF' } },
               alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
               border
             };
@@ -700,145 +754,115 @@ function buildStyledWorkbookBuffer() {
       return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
     }
 
-function arrayBufferToBase64(buffer) {
-  let binary = '';
-  const bytes = new Uint8Array(buffer);
-  const chunkSize = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
-}
-const EXCEL_SYNC_KEY = 'eikto_excel_last_sync_v1';
-
-function getExcelSyncKey() {
-  const week = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
-  return `${EXCEL_SYNC_KEY}_${week}`;
-}
-
-function getCurrentCasesSignature() {
-  // Tạo dấu vân tay dựa trên số lượng case + nội dung hiện tại
-  return JSON.stringify(weeklyCases.map(c => [
-    c.id, c.status, c.failureDesc, c.troubleshooting, c.action, c.workingHours
-  ]));
-}
-
-function updateExcelStatusUI() {
-  const el = document.getElementById('excelSyncStatus');
-  if (!el) return;
-
-  const raw = localStorage.getItem(getExcelSyncKey());
-  if (!raw) {
-    el.className = 'text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2';
-    el.innerHTML = '&#9888; Chưa cập nhật file Excel tuần này lên Drive.';
-    return;
-  }
-
-  const info = JSON.parse(raw);
-  const isUpToDate = info.sig === getCurrentCasesSignature();
-
-  if (isUpToDate) {
-    el.className = 'text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2';
-    el.innerHTML = `&#9989; Đã cập nhật Excel (${info.count} case) lúc ${info.time}`;
-  } else {
-    el.className = 'text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-2';
-    el.innerHTML = `&#9888; Có thay đổi mới (lần cuối: ${info.time} - ${info.count} case). Cần cập nhật lại!`;
-  }
-}
-async function uploadExcelToDrive() {
-  if (!sessionPinValue) return lockApp();
-  if (!weeklyCases.length) return alert('Chưa có case nào trong tuần để cập nhật.');
-
-  // Kiểm tra xem đã upload bản này chưa
-  const currentSig = getCurrentCasesSignature();
-  const savedRaw = localStorage.getItem(getExcelSyncKey());
-  if (savedRaw) {
-    const saved = JSON.parse(savedRaw);
-    if (saved.sig === currentSig) {
-      const ok = confirm(`File Excel tuần này (${saved.count} case) đã được cập nhật lúc ${saved.time} và chưa có thay đổi mới.\n\nBạn có chắc chắn muốn tải lên lại không?`);
-      if (!ok) return;
+    function arrayBufferToBase64(buffer) {
+      let binary = '';
+      const bytes = new Uint8Array(buffer);
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
     }
-  }
 
-  const btn = document.getElementById('btnUploadExcel');
-  const oldText = btn ? btn.innerHTML : '';
+    function updateExcelStatusUI() {
+      const el = document.getElementById('excelSyncStatus');
+      if (!el) return;
+      const info = getSyncedCaseMap();
+      if (!info) {
+        el.className = 'text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2';
+        el.innerHTML = '&#9888; Chưa cập nhật file Excel tháng này lên Drive.';
+        return;
+      }
 
-  if (btn) {
-    btn.disabled = true;
-    btn.innerHTML = '&#9203; Đang cập nhật lên Drive...';
-    btn.classList.add('opacity-60', 'cursor-not-allowed');
-  }
-
-  try {
-    const apiUrl = getApiUrl();
-    const weekFolder = document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report';
-    const safeWeek = weekFolder.replace(/[\\/:*?"<>|]/g, '_');
-    const fileName = `Service_List_${safeWeek}.xlsx`;
-
-    const buffer = buildStyledWorkbookBuffer();
-    const base64 = arrayBufferToBase64(buffer);
-
-    const res = await fetch(apiUrl, {
-      method: 'POST',
-      redirect: 'follow',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        action: 'upload_excel',
-        pin: sessionPinValue,
-        weekFolder,
-        fileName,
-        base64,
-        excelBase64: base64,
-        fileBase64: base64,
-        data: base64
-      })
-    });
-
-    await parseAppsScriptResponse(res);
-
-    // Lưu trạng thái đã upload
-    localStorage.setItem(getExcelSyncKey(), JSON.stringify({
-      sig: currentSig,
-      count: weeklyCases.length,
-      time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN')
-    }));
-    updateExcelStatusUI();
-
-    document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã cập nhật ${fileName}</span>`;
-    alert(`Đã cập nhật file Excel "${fileName}" lên Google Drive thành công!`);
-  } catch (err) {
-    console.error(err);
-    document.getElementById('syncStatus').innerHTML = `<span class="text-rose-600">Lỗi cập nhật Excel</span>`;
-    alert('Lỗi khi cập nhật Excel lên Drive: ' + err.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = oldText;
-      btn.classList.remove('opacity-60', 'cursor-not-allowed');
+      const unsyncedCount = monthlyCases.filter(c => (info.caseSigs || {})[c.id] !== getCaseSignature(c)).length;
+      if (unsyncedCount === 0 && info.count === monthlyCases.length) {
+        el.className = 'text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 mb-2';
+        el.innerHTML = `&#9989; Đã cập nhật Excel tháng (${info.count} case) lúc ${info.time}`;
+      } else {
+        el.className = 'text-[11px] font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-2';
+        el.innerHTML = `&#9888; Có ${unsyncedCount} case chưa lưu/đã sửa (lần cuối: ${info.time}). Hãy cập nhật lại Excel!`;
+      }
     }
-  }
-}
-async function exportWeeklyZip() {
+
+    async function uploadExcelToDrive() {
       if (!sessionPinValue) return lockApp();
-      if (!weeklyCases.length) return alert('Chưa có case nào.');
+      if (!monthlyCases.length) return alert('Chưa có case nào trong tháng để cập nhật.');
+
+      const btn = document.getElementById('btnUploadExcel');
+      const oldText = btn ? btn.innerHTML : '';
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '&#9203; Đang cập nhật Excel tháng lên Drive...';
+        btn.classList.add('opacity-60', 'cursor-not-allowed');
+      }
+
+      try {
+        const apiUrl = getApiUrl();
+        const monthFolder = document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName();
+        const safeMonth = monthFolder.replace(/[\\/:*?"<>|]/g, '_');
+        const fileName = `Service_List_${safeMonth}.xlsx`;
+
+        const buffer = buildStyledWorkbookBuffer();
+        const base64 = arrayBufferToBase64(buffer);
+
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'upload_excel',
+            pin: sessionPinValue,
+            monthFolder,
+            fileName,
+            base64
+          })
+        });
+        await parseAppsScriptResponse(res);
+
+        const caseSigs = {};
+        monthlyCases.forEach(c => { caseSigs[c.id] = getCaseSignature(c); });
+        localStorage.setItem(getMonthKey(), JSON.stringify({
+          count: monthlyCases.length,
+          caseSigs,
+          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN')
+        }));
+
+        renderQueue();
+        document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã cập nhật ${fileName}</span>`;
+        alert(`Đã cập nhật file Excel tháng "${fileName}" vào thư mục ${monthFolder} thành công!`);
+      } catch (err) {
+        console.error(err);
+        alert('Lỗi khi cập nhật Excel tháng: ' + err.message);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = oldText;
+          btn.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+      }
+    }
+
+    async function exportMonthlyZip(e) {
+      if (!sessionPinValue) return lockApp();
+      if (!monthlyCases.length) return alert('Chưa có case nào.');
 
       const apiUrl = getApiUrl();
       const zip = new JSZip();
-      const week = (document.getElementById('fWeekFolder').value.trim() || 'Weekly_Report').replace(/[\\/:*?"<>|]/g, '_');
-      const root = zip.folder(week);
-      root.file(`Service_List_${week}.xlsx`, buildStyledWorkbookBuffer());
+      const month = (document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName()).replace(/[\\/:*?"<>|]/g, '_');
+      const monthRoot = zip.folder(month);
+      monthRoot.file(`Service_List_${month}.xlsx`, buildStyledWorkbookBuffer());
 
-      const btn = event && event.target ? event.target : null;
+      const btn = e && e.target ? e.target : null;
       const oldText = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.textContent = 'Đang tải hình ảnh từ Drive...'; }
 
       try {
-        for (const c of weeklyCases) {
+        for (const c of monthlyCases) {
+          const weekDir = (c.weekFolder || 'Week').replace(/[\\/:*?"<>|]/g, '_');
           const custDir = c.customer.replace(/[\\/:*?"<>|]/g, '_');
           const caseDir = (c.model ? `${c.serialNo} ${c.model}` : c.serialNo).replace(/[\\/:*?"<>|]/g, '_');
-          const folder = root.folder(custDir).folder(caseDir);
+          const folder = monthRoot.folder(weekDir).folder(custDir).folder(caseDir);
 
-          // Đã bỏ file Report_*.txt, chỉ tải các file ảnh / đính kèm từ Drive
           const files = c.filesMeta || [];
           for (const f of files) {
             if (!f.driveId) continue;
@@ -855,8 +879,8 @@ async function exportWeeklyZip() {
               });
               const data = await parseAppsScriptResponse(res);
               folder.file(data.name || f.name, data.base64, { base64: true });
-            } catch (e) {
-              console.warn('Không tải được file:', f.name, e.message);
+            } catch (errFile) {
+              console.warn('Không tải được file:', f.name, errFile.message);
             }
           }
         }
@@ -864,7 +888,7 @@ async function exportWeeklyZip() {
         const blob = await zip.generateAsync({ type: 'blob' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `${week}.zip`;
+        a.download = `${month}.zip`;
         a.click();
       } catch (err) {
         alert('Lỗi xuất ZIP: ' + err.message);
@@ -872,20 +896,8 @@ async function exportWeeklyZip() {
         if (btn) { btn.disabled = false; btn.innerHTML = oldText; }
       }
     }
-    function getCurrentWeekFolderName() {
-  const now = new Date();
-  const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-  const ordinals = ["First","Second","Third","Fourth","Fifth"];
 
-  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-    // Quy đổi Thứ 2 = 0, ..., Chủ nhật = 6
-  const offset = (firstDay.getDay() + 6) % 7; 
-  const weekIdx = Math.min(Math.floor((now.getDate() + offset - 1) / 7), 4);
-  return `${ordinals[weekIdx]} week of ${months[now.getMonth()]}`;
-}
-document.getElementById('fWeekFolder').value = getCurrentWeekFolderName();
     renderQueue();
-    updateExcelStatusUI();
     if (sessionPinValue) {
       loadCasesFromDrive(true, true).then(ok => {
         if (ok) document.getElementById('pinLockScreen').classList.add('hidden');
