@@ -44,7 +44,7 @@
         <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 font-extrabold flex items-center justify-center shadow">SR</div>
         <div>
           <h1 class="text-base sm:text-lg font-bold tracking-tight">EIKTO Service Report (Tháng &rarr; Tuần &rarr; Drive Sync)</h1>
-          <p class="text-xs text-slate-400">Tự tạo thư mục &amp; Excel theo tháng | Đồng bộ xóa tự động từ Drive</p>
+          <p class="text-xs text-slate-400">Excel theo tháng | Xuất ZIP theo tuần | Đồng bộ đa thiết bị</p>
         </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -238,7 +238,7 @@
               <input type="checkbox" id="chkOnlyCurrentWeek" onchange="renderQueue()" /> Chỉ tuần này
             </label>
           </div>
-          <p class="text-xs text-slate-500 mb-3">Tất cả case trong tháng được gộp chung vào 1 file Excel tại thư mục tháng.</p>
+          <p class="text-xs text-slate-500 mb-3">Excel gộp theo tháng trên Drive; ZIP xuất riêng theo tuần đang chọn.</p>
 
           <div id="queueList" class="space-y-2.5 max-h-[420px] overflow-y-auto mb-4"></div>
           <div id="excelSyncStatus" class="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-2">
@@ -248,10 +248,7 @@
             &#9729; Cập Nhật File Excel Tháng Lên Drive
           </button>
           <button onclick="exportWeeklyZip(event)" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
-  &#128230; Xuất ZIP Tuần (.zip)
-</button>
-          <button onclick="exportMonthlyZip(event)" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm shadow">
-            &#128230; Xuất ZIP Tháng (.zip)
+            &#128230; Xuất ZIP Tuần (.zip)
           </button>
         </div>
       </div>
@@ -297,74 +294,7 @@
     let currentEvidenceFiles = [];
     let monthlyCases = [];
     let remoteExcelSync = null;
-async function exportWeeklyZip(e) {
-  if (!sessionPinValue) return lockApp();
 
-  const curWeekRaw = document.getElementById('fWeekFolder').value.trim() || getCurrentWeekFolderName();
-  const weekCases = monthlyCases.filter(c => c.weekFolder === curWeekRaw);
-
-  if (!weekCases.length) {
-    return alert(`Chưa có case nào trong tuần "${curWeekRaw}" để xuất ZIP.`);
-  }
-
-  const apiUrl = getApiUrl();
-  const zip = new JSZip();
-  const weekSafe = curWeekRaw.replace(/[\\/:*?"<>|]/g, '_');
-  const monthSafe = (document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName()).replace(/[\\/:*?"<>|]/g, '_');
-  const root = zip.folder(weekSafe);
-
-  // Vẫn đính kèm file Excel tổng hợp tháng hiện tại để tiện đối chiếu
-  root.file(`Service_List_${monthSafe}.xlsx`, buildStyledWorkbookBuffer());
-
-  const btn = e && e.target ? e.target : null;
-  const oldText = btn ? btn.innerHTML : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = `Đang tải ảnh tuần (${weekCases.length} case)...`;
-  }
-
-  try {
-    for (const c of weekCases) {
-      const custDir = c.customer.replace(/[\\/:*?"<>|]/g, '_');
-      const caseDir = (c.model ? `${c.serialNo} ${c.model}` : c.serialNo).replace(/[\\/:*?"<>|]/g, '_');
-      const folder = root.folder(custDir).folder(caseDir);
-
-      const files = c.filesMeta || [];
-      for (const f of files) {
-        if (!f.driveId) continue;
-        try {
-          const res = await fetch(apiUrl, {
-            method: 'POST',
-            redirect: 'follow',
-            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({
-              action: 'get_file_base64',
-              pin: sessionPinValue,
-              driveId: f.driveId
-            })
-          });
-          const data = await parseAppsScriptResponse(res);
-          folder.file(data.name || f.name, data.base64, { base64: true });
-        } catch (errFile) {
-          console.warn('Không tải được file:', f.name, errFile.message);
-        }
-      }
-    }
-
-    const blob = await zip.generateAsync({ type: 'blob' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${weekSafe}.zip`;
-    a.click();
-  } catch (err) {
-    alert('Lỗi xuất ZIP tuần: ' + err.message);
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.innerHTML = oldText;
-    }
-  }
-}
     function getCurrentMonthFolderName() {
       const now = new Date();
       const months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
@@ -408,6 +338,7 @@ async function exportWeeklyZip(e) {
     }
 
     function getSyncedCaseMap() {
+      if (remoteExcelSync) return remoteExcelSync;
       const raw = localStorage.getItem(getMonthKey());
       if (!raw) return null;
       try {
@@ -619,12 +550,15 @@ async function exportWeeklyZip(e) {
         });
         const data = await parseAppsScriptResponse(res);
         monthlyCases = data.cases || [];
+
+        // Đồng bộ trạng thái excelSync từ Google Drive (dùng chung mọi thiết bị)
         remoteExcelSync = data.excelSync || null;
         if (remoteExcelSync) {
           localStorage.setItem(getMonthKey(), JSON.stringify(remoteExcelSync));
         } else {
           localStorage.removeItem(getMonthKey());
         }
+
         renderQueue();
         document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã đồng bộ ${monthlyCases.length} case (${monthFolder})</span>`;
         return true;
@@ -885,7 +819,7 @@ async function exportWeeklyZip(e) {
         const caseSigs = {};
         monthlyCases.forEach(c => { caseSigs[c.id] = getCaseSignature(c); });
         const syncTime = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN');
-        
+
         const res = await fetch(apiUrl, {
           method: 'POST',
           redirect: 'follow',
@@ -902,13 +836,12 @@ async function exportWeeklyZip(e) {
         });
         await parseAppsScriptResponse(res);
 
-        const caseSigs = {};
-        monthlyCases.forEach(c => { caseSigs[c.id] = getCaseSignature(c); });
-        localStorage.setItem(getMonthKey(), JSON.stringify({
+        remoteExcelSync = {
           count: monthlyCases.length,
           caseSigs,
-          time: new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) + ' ' + new Date().toLocaleDateString('vi-VN')
-        }));
+          time: syncTime
+        };
+        localStorage.setItem(getMonthKey(), JSON.stringify(remoteExcelSync));
 
         renderQueue();
         document.getElementById('syncStatus').innerHTML = `<span class="text-emerald-700">&#9989; Đã cập nhật ${fileName}</span>`;
@@ -925,26 +858,37 @@ async function exportWeeklyZip(e) {
       }
     }
 
-    async function exportMonthlyZip(e) {
+    async function exportWeeklyZip(e) {
       if (!sessionPinValue) return lockApp();
-      if (!monthlyCases.length) return alert('Chưa có case nào.');
+
+      const curWeekRaw = document.getElementById('fWeekFolder').value.trim() || getCurrentWeekFolderName();
+      const weekCases = monthlyCases.filter(c => c.weekFolder === curWeekRaw);
+
+      if (!weekCases.length) {
+        return alert(`Chưa có case nào trong tuần "${curWeekRaw}" để xuất ZIP.`);
+      }
 
       const apiUrl = getApiUrl();
       const zip = new JSZip();
-      const month = (document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName()).replace(/[\\/:*?"<>|]/g, '_');
-      const monthRoot = zip.folder(month);
-      monthRoot.file(`Service_List_${month}.xlsx`, buildStyledWorkbookBuffer());
+      const weekSafe = curWeekRaw.replace(/[\\/:*?"<>|]/g, '_');
+      const monthSafe = (document.getElementById('fMonthFolder').value.trim() || getCurrentMonthFolderName()).replace(/[\\/:*?"<>|]/g, '_');
+      const root = zip.folder(weekSafe);
+
+      // Đính kèm file Excel tổng hợp tháng hiện tại để tiện đối chiếu
+      root.file(`Service_List_${monthSafe}.xlsx`, buildStyledWorkbookBuffer());
 
       const btn = e && e.target ? e.target : null;
       const oldText = btn ? btn.innerHTML : '';
-      if (btn) { btn.disabled = true; btn.textContent = 'Đang tải hình ảnh từ Drive...'; }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = `Đang tải ảnh tuần (${weekCases.length} case)...`;
+      }
 
       try {
-        for (const c of monthlyCases) {
-          const weekDir = (c.weekFolder || 'Week').replace(/[\\/:*?"<>|]/g, '_');
+        for (const c of weekCases) {
           const custDir = c.customer.replace(/[\\/:*?"<>|]/g, '_');
           const caseDir = (c.model ? `${c.serialNo} ${c.model}` : c.serialNo).replace(/[\\/:*?"<>|]/g, '_');
-          const folder = monthRoot.folder(weekDir).folder(custDir).folder(caseDir);
+          const folder = root.folder(custDir).folder(caseDir);
 
           const files = c.filesMeta || [];
           for (const f of files) {
@@ -971,12 +915,15 @@ async function exportWeeklyZip(e) {
         const blob = await zip.generateAsync({ type: 'blob' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `${month}.zip`;
+        a.download = `${weekSafe}.zip`;
         a.click();
       } catch (err) {
-        alert('Lỗi xuất ZIP: ' + err.message);
+        alert('Lỗi xuất ZIP tuần: ' + err.message);
       } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = oldText; }
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = oldText;
+        }
       }
     }
 
